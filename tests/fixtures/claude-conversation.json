@@ -1,0 +1,124 @@
+{
+  "uuid": "4b7c2a10-5d6e-4f80-9a1b-2c3d4e5f6a7b",
+  "name": "Token bucket rate limiter",
+  "summary": "",
+  "model": "claude-sonnet-4-5-20250929",
+  "created_at": "2026-10-10T09:00:00.000000Z",
+  "updated_at": "2026-10-10T09:20:00.000000Z",
+  "current_leaf_message_uuid": "m6",
+  "chat_messages": [
+    {
+      "uuid": "m1",
+      "parent_message_uuid": "00000000-0000-4000-8000-000000000000",
+      "sender": "human",
+      "index": 0,
+      "created_at": "2026-10-10T09:00:05.000000Z",
+      "text": "",
+      "content": [{ "type": "text", "text": "Design a token bucket rate limiter in TypeScript. Our current config is attached, and here's the *architecture* diagram." }],
+      "attachments": [{ "file_name": "config.yaml", "file_size": 812, "file_type": "text/yaml", "extracted_content": "limits:\n  rps: 50\n" }],
+      "files_v2": [
+        { "file_kind": "image", "file_uuid": "f-img-1", "file_name": "architecture.png", "preview_url": "/api/org-1/files/f-img-1/preview", "thumbnail_url": "/api/org-1/files/f-img-1/thumbnail" }
+      ]
+    },
+    {
+      "uuid": "m2",
+      "parent_message_uuid": "m1",
+      "sender": "assistant",
+      "index": 1,
+      "created_at": "2026-10-10T09:00:20.000000Z",
+      "content": [
+        { "type": "thinking", "thinking": "The refill rate should be capacity over window. Burst equals capacity.", "summaries": [{ "summary": "Working out the refill maths" }] },
+        { "type": "text", "text": "Here's a design. Tokens refill at \\( r = \\frac{C}{T} \\) per second, so after an idle period \\( \\Delta t \\) the bucket holds\n\n\\[ \\min\\left(C,\\; b + r\\,\\Delta t\\right) \\]\n\ntokens.", "citations": [] },
+        {
+          "type": "tool_use",
+          "name": "artifacts",
+          "input": {
+            "id": "rate-limiter",
+            "command": "create",
+            "type": "application/vnd.ant.code",
+            "language": "typescript",
+            "title": "TokenBucket.ts",
+            "content": "export class TokenBucket {\n  private tokens: number;\n  private last = Date.now();\n\n  constructor(private capacity: number, private refillPerSec: number) {\n    this.tokens = capacity;\n  }\n\n  take(n = 1): boolean {\n    const now = Date.now();\n    this.tokens = Math.min(this.capacity, this.tokens + ((now - this.last) / 1000) * this.refillPerSec);\n    this.last = now;\n    if (this.tokens < n) return false;\n    this.tokens -= n;\n    return true;\n  }\n}\n"
+          }
+        },
+        { "type": "tool_result", "name": "artifacts", "content": [{ "type": "text", "text": "OK" }], "is_error": false },
+        { "type": "text", "text": "| Parameter | Meaning |\n|---|---|\n| `capacity` | Largest burst |\n| `refillPerSec` | Sustained rate |" }
+      ]
+    },
+    {
+      "uuid": "m3-old",
+      "parent_message_uuid": "m2",
+      "sender": "human",
+      "index": 2,
+      "created_at": "2026-10-10T09:01:00.000000Z",
+      "content": [{ "type": "text", "text": "THIS EDITED-AWAY BRANCH MUST NOT APPEAR" }]
+    },
+    {
+      "uuid": "m3",
+      "parent_message_uuid": "m2",
+      "sender": "human",
+      "index": 2,
+      "created_at": "2026-10-10T09:02:00.000000Z",
+      "content": [{ "type": "text", "text": "Add jitter, and check current guidance on retry storms." }]
+    },
+    {
+      "uuid": "m4",
+      "parent_message_uuid": "m3",
+      "sender": "assistant",
+      "index": 3,
+      "created_at": "2026-10-10T09:02:30.000000Z",
+      "content": [
+        { "type": "tool_use", "name": "web_search", "input": { "query": "retry storm exponential backoff jitter" } },
+        {
+          "type": "tool_result",
+          "name": "web_search",
+          "content": [
+            { "type": "knowledge", "title": "Exponential Backoff And Jitter", "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/", "metadata": { "site_name": "AWS" } },
+            { "type": "knowledge", "title": "Timeouts, retries and backoff with jitter", "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Use **full jitter**: sleep a random time in \\( [0, \\min(cap, base \\cdot 2^{n})] \\).",
+          "citations": [{ "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/", "title": "Exponential Backoff And Jitter" }]
+        },
+        { "type": "tool_use", "name": "artifacts", "input": { "id": "rate-limiter", "command": "update", "old_str": "  take(n = 1): boolean {", "new_str": "  /** Jittered retry delay in ms for attempt n. */\n  static backoff(n: number, base = 100, cap = 30_000): number {\n    return Math.random() * Math.min(cap, base * 2 ** n);\n  }\n\n  take(n = 1): boolean {" } },
+        {
+          "type": "tool_use",
+          "name": "artifacts",
+          "input": {
+            "id": "retry-flow",
+            "command": "create",
+            "type": "image/svg+xml",
+            "title": "Retry flow",
+            "content": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"320\" height=\"120\" viewBox=\"0 0 320 120\"><rect x=\"10\" y=\"40\" width=\"90\" height=\"40\" rx=\"8\" fill=\"#fde7dc\" stroke=\"#c15f3c\"/><text x=\"55\" y=\"65\" font-size=\"13\" text-anchor=\"middle\">request</text><path d=\"M100 60 H210\" stroke=\"#555\" marker-end=\"url(#a)\"/><rect x=\"215\" y=\"40\" width=\"95\" height=\"40\" rx=\"8\" fill=\"#e3f1ec\" stroke=\"#0e9f6e\"/><text x=\"262\" y=\"65\" font-size=\"13\" text-anchor=\"middle\">backoff</text><defs><marker id=\"a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"4\" orient=\"auto\"><path d=\"M0,0 L8,4 L0,8 z\" fill=\"#555\"/></marker></defs></svg>"
+          }
+        },
+        { "type": "tool_use", "name": "repl", "input": { "code": "const delays = [0, 1, 2, 3, 4, 5].map((n) => Math.min(30, 0.1 * 2 ** n));\nconsole.log(delays);" } },
+        { "type": "tool_result", "name": "repl", "content": [{ "type": "text", "text": "{\"status\":\"success\",\"logs\":[\"[0.1,0.2,0.4,0.8,1.6,3.2]\"]}" }], "is_error": false },
+        { "type": "text", "text": "Delays double until the cap. வணக்கம் 👋" }
+      ]
+    },
+    {
+      "uuid": "m5",
+      "parent_message_uuid": "m4",
+      "sender": "human",
+      "index": 4,
+      "created_at": "2026-10-10T09:10:00.000000Z",
+      "content": [{ "type": "text", "text": "Thanks! Summarise as notes." }]
+    },
+    {
+      "uuid": "m6",
+      "parent_message_uuid": "m5",
+      "sender": "assistant",
+      "index": 5,
+      "created_at": "2026-10-10T09:10:15.000000Z",
+      "content": [
+        {
+          "type": "text",
+          "text": "Here are the notes.\n\n<antArtifact identifier=\"notes\" type=\"text/markdown\" title=\"Rate limiting notes\">\n## Rate limiting notes\n\n- Token bucket allows bursts up to capacity.\n- Add **full jitter** to retries.\n</antArtifact>\n\nAnything else?"
+        }
+      ]
+    }
+  ]
+}
