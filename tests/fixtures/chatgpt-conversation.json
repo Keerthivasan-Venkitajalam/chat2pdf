@@ -1,0 +1,270 @@
+{
+  "title": "Softmax, charts and a quick literature check",
+  "create_time": 1760400000.0,
+  "update_time": 1760403600.0,
+  "conversation_id": "68ee1d2a-1111-4c2b-9a77-0f0f0f0f0f0f",
+  "default_model_slug": "gpt-5",
+  "current_node": "a5",
+  "mapping": {
+    "root": { "id": "root", "message": null, "parent": null, "children": ["sys"] },
+    "sys": {
+      "id": "sys",
+      "parent": "root",
+      "children": ["ctx"],
+      "message": {
+        "id": "sys",
+        "author": { "role": "system" },
+        "content": { "content_type": "text", "parts": [""] },
+        "metadata": { "is_visually_hidden_from_conversation": true }
+      }
+    },
+    "ctx": {
+      "id": "ctx",
+      "parent": "sys",
+      "children": ["u1"],
+      "message": {
+        "id": "ctx",
+        "author": { "role": "user" },
+        "content": { "content_type": "user_editable_context", "user_profile": "I am a data scientist", "user_instructions": "Be concise" },
+        "metadata": { "is_visually_hidden_from_conversation": true }
+      }
+    },
+    "u1": {
+      "id": "u1",
+      "parent": "ctx",
+      "children": ["t1"],
+      "message": {
+        "id": "u1",
+        "author": { "role": "user" },
+        "create_time": 1760400010.5,
+        "content": {
+          "content_type": "text",
+          "parts": ["Explain the softmax function and check my code *please*:\n\n```python\ndef softmax(z):\n    return np.exp(z) / np.exp(z).sum()\n```\nIs it numerically stable?"]
+        },
+        "metadata": {}
+      }
+    },
+    "t1": {
+      "id": "t1",
+      "parent": "u1",
+      "children": ["r1"],
+      "message": {
+        "id": "t1",
+        "author": { "role": "assistant" },
+        "create_time": 1760400012.0,
+        "content": {
+          "content_type": "thoughts",
+          "thoughts": [
+            { "summary": "Recalling the definition", "content": "Softmax maps logits to a probability simplex. Overflow happens for large logits." },
+            { "summary": "Checking stability", "content": "Subtract the max before exponentiating." }
+          ]
+        },
+        "recipient": "all",
+        "metadata": { "model_slug": "gpt-5-thinking" }
+      }
+    },
+    "r1": {
+      "id": "r1",
+      "parent": "t1",
+      "children": ["a1"],
+      "message": {
+        "id": "r1",
+        "author": { "role": "assistant" },
+        "content": { "content_type": "reasoning_recap", "content": "Thought for 9s" },
+        "recipient": "all",
+        "metadata": {}
+      }
+    },
+    "a1": {
+      "id": "a1",
+      "parent": "r1",
+      "children": ["u2-old", "u2"],
+      "message": {
+        "id": "a1",
+        "author": { "role": "assistant" },
+        "create_time": 1760400020.0,
+        "recipient": "all",
+        "content": {
+          "content_type": "text",
+          "parts": ["## What softmax does\n\nFor logits \\( z \\in \\mathbb{R}^n \\), softmax returns \\( \\sigma(z)_i = \\frac{e^{z_i}}{\\sum_j e^{z_j}} \\). The outputs are **positive** and *sum to 1*, so they form a probability distribution. 🎯\n\n\\[\n\\sigma(z)_i = \\frac{e^{z_i - \\max_k z_k}}{\\sum_{j=1}^{n} e^{z_j - \\max_k z_k}}\n\\]\n\n### Is your version stable?\n\nNo. `np.exp(1000)` overflows to `inf`, so you get `nan`. The fix:\n\n1. Subtract the maximum logit first.\n2. Exponentiate.\n   - this keeps every exponent \\( \\le 0 \\)\n   - so values stay in \\( (0, 1] \\)\n3. Normalise.\n\n```python\nimport numpy as np\n\ndef softmax(z: np.ndarray) -> np.ndarray:\n    \"\"\"Numerically stable softmax.\"\"\"\n    shifted = z - np.max(z, axis=-1, keepdims=True)\n    e = np.exp(shifted)\n    return e / e.sum(axis=-1, keepdims=True)\n```\n\n| Input | Naive | Stable |\n|:--|:-:|--:|\n| `[1, 2, 3]` | ✅ correct | ✅ correct |\n| `[1000, 1001]` | ❌ `nan` | ✅ `[0.269, 0.731]` |\n| `[-1e9, 0]` | ✅ | ✅ |\n\n> **Tip:** the same trick gives the *log-sum-exp*: \\( \\log \\sum_j e^{z_j} = m + \\log \\sum_j e^{z_j - m} \\).\n\n- [x] Subtract the max\n- [ ] Use `scipy.special.softmax` in production\n\nA boxed result: \\[ \\boxed{\\sum_i \\sigma(z)_i = 1} \\] and an unusual macro \\( \\weirdmacro{x} \\) that has no Typst equivalent. It costs $5 and $10, which is not math.\n\nSee the [NumPy docs](https://numpy.org/doc/stable/) for details.\ue200cite\ue202turn0search0\ue201\n\n---\n\nThat's it!"]
+        },
+        "metadata": {
+          "model_slug": "gpt-5-thinking",
+          "content_references": [
+            {
+              "matched_text": "\ue200cite\ue202turn0search0\ue201",
+              "start_idx": 1200,
+              "end_idx": 1220,
+              "alt": " ([numpy.org](https://numpy.org/doc/stable/reference/generated/numpy.exp.html))",
+              "type": "grouped_webpages",
+              "items": [{ "title": "numpy.exp — NumPy Manual", "url": "https://numpy.org/doc/stable/reference/generated/numpy.exp.html", "attribution": "numpy.org" }]
+            }
+          ]
+        }
+      }
+    },
+    "u2-old": {
+      "id": "u2-old",
+      "parent": "a1",
+      "children": [],
+      "message": {
+        "id": "u2-old",
+        "author": { "role": "user" },
+        "create_time": 1760400100.0,
+        "content": { "content_type": "text", "parts": ["THIS EDITED-AWAY BRANCH MUST NOT APPEAR"] },
+        "metadata": {}
+      }
+    },
+    "u2": {
+      "id": "u2",
+      "parent": "a1",
+      "children": ["a2-code"],
+      "message": {
+        "id": "u2",
+        "author": { "role": "user" },
+        "create_time": 1760400200.0,
+        "content": {
+          "content_type": "multimodal_text",
+          "parts": [
+            { "content_type": "image_asset_pointer", "asset_pointer": "file-service://file-PLOT1", "size_bytes": 4000, "width": 400, "height": 240 },
+            "Here is my loss curve and the paper I'm following. Plot softmax for logits from -3 to 3, please. Also, a line in Tamil: வணக்கம் உலகம் and Chinese: 你好，世界."
+          ]
+        },
+        "metadata": {
+          "attachments": [
+            { "id": "file-PLOT1", "name": "loss.png", "mime_type": "image/png", "size": 4000 },
+            { "id": "file-PAPER", "name": "attention-is-all-you-need.pdf", "mime_type": "application/pdf", "size": 2215000 }
+          ]
+        }
+      }
+    },
+    "a2-code": {
+      "id": "a2-code",
+      "parent": "u2",
+      "children": ["tool-out"],
+      "message": {
+        "id": "a2-code",
+        "author": { "role": "assistant" },
+        "create_time": 1760400210.0,
+        "recipient": "python",
+        "content": {
+          "content_type": "code",
+          "language": "unknown",
+          "text": "import numpy as np\nimport matplotlib.pyplot as plt\nx = np.linspace(-3, 3, 200)\nplt.plot(x, np.exp(x) / (np.exp(x) + 1))\nplt.title('softmax(x, 0)')\nplt.show()"
+        },
+        "metadata": { "model_slug": "gpt-5-thinking" }
+      }
+    },
+    "tool-out": {
+      "id": "tool-out",
+      "parent": "a2-code",
+      "children": ["a2"],
+      "message": {
+        "id": "tool-out",
+        "author": { "role": "tool", "name": "python" },
+        "create_time": 1760400215.0,
+        "content": { "content_type": "execution_output", "text": "<<ImageDisplayed>>" },
+        "metadata": {
+          "aggregate_result": {
+            "messages": [{ "message_type": "image", "image_url": "file-service://file-CHART1", "width": 640, "height": 400 }]
+          }
+        }
+      }
+    },
+    "a2": {
+      "id": "a2",
+      "parent": "tool-out",
+      "children": ["canvas"],
+      "message": {
+        "id": "a2",
+        "author": { "role": "assistant" },
+        "create_time": 1760400220.0,
+        "recipient": "all",
+        "content": {
+          "content_type": "text",
+          "parts": ["Here is the curve. It is the logistic function, the two-class case of softmax.\n\nவணக்கம்! Your Tamil greeting reads *“Hello, world”*. 你好，世界 means the same. 🌍"]
+        },
+        "metadata": { "model_slug": "gpt-5-thinking" }
+      }
+    },
+    "canvas": {
+      "id": "canvas",
+      "parent": "a2",
+      "children": ["u3"],
+      "message": {
+        "id": "canvas",
+        "author": { "role": "assistant" },
+        "create_time": 1760400230.0,
+        "recipient": "canmore.create_textdoc",
+        "content": {
+          "content_type": "code",
+          "language": "json",
+          "text": "{\"name\": \"Softmax cheat sheet\", \"type\": \"document\", \"content\": \"# Softmax cheat sheet\\n\\n- Stable form: subtract the max\\n- Gradient: \\\\( \\\\sigma_i (\\\\delta_{ij} - \\\\sigma_j) \\\\)\\n- Temperature \\\\( T \\\\): divide logits by \\\\( T \\\\)\"}"
+        },
+        "metadata": { "model_slug": "gpt-5-thinking" }
+      }
+    },
+    "u3": {
+      "id": "u3",
+      "parent": "canvas",
+      "children": ["a3-search"],
+      "message": {
+        "id": "u3",
+        "author": { "role": "user" },
+        "create_time": 1760401000.0,
+        "content": { "content_type": "text", "parts": ["Who introduced the softmax name?\nKeep it short."] },
+        "metadata": {}
+      }
+    },
+    "a3-search": {
+      "id": "a3-search",
+      "parent": "u3",
+      "children": ["a3-result"],
+      "message": {
+        "id": "a3-search",
+        "author": { "role": "assistant" },
+        "recipient": "web.run",
+        "content": { "content_type": "code", "language": "json", "text": "{\"search_query\": [{\"q\": \"softmax function name origin Bridle 1990\"}]}" },
+        "metadata": {}
+      }
+    },
+    "a3-result": {
+      "id": "a3-result",
+      "parent": "a3-search",
+      "children": ["a5"],
+      "message": {
+        "id": "a3-result",
+        "author": { "role": "tool", "name": "web.run" },
+        "content": { "content_type": "text", "parts": ["L0: search results ..."] },
+        "metadata": {}
+      }
+    },
+    "a5": {
+      "id": "a5",
+      "parent": "a3-result",
+      "children": [],
+      "message": {
+        "id": "a5",
+        "author": { "role": "assistant" },
+        "create_time": 1760401020.0,
+        "recipient": "all",
+        "content": {
+          "content_type": "text",
+          "parts": ["John S. Bridle coined the term *softmax* in 1989–1990.\ue200cite\ue202turn1search0\ue202turn1search2\ue201 The function itself goes back to Boltzmann.【3†source】"]
+        },
+        "metadata": {
+          "content_references": [
+            {
+              "matched_text": "\ue200cite\ue202turn1search0\ue202turn1search2\ue201",
+              "type": "grouped_webpages",
+              "items": [
+                { "title": "Softmax function - Wikipedia", "url": "https://en.wikipedia.org/wiki/Softmax_function", "attribution": "Wikipedia" },
+                { "title": "Bridle (1990) Probabilistic interpretation of feedforward classification network outputs", "url": "https://link.springer.com/chapter/10.1007/978-3-642-76153-9_28", "attribution": "Springer" }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
