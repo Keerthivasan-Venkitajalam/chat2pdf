@@ -1,0 +1,36 @@
+{
+  "status": "success",
+  "entries": [
+    {
+      "uuid": "e1",
+      "thread_url_slug": "what-is-jepa-AbC123",
+      "thread_title": "What is JEPA?",
+      "query_str": "What is JEPA?",
+      "display_model": "pplx_pro",
+      "updated_datetime": "2026-10-12T10:00:00Z",
+      "blocks": [
+        {
+          "intended_usage": "ask_text",
+          "markdown_block": {
+            "answer": "**JEPA** (Joint Embedding Predictive Architecture) predicts representations of missing parts of an input instead of the raw input [1].\n\n- Context encoder\n- Target encoder\n- Predictor"
+          }
+        },
+        {
+          "intended_usage": "web_results",
+          "web_result_block": {
+            "web_results": [
+              { "name": "I-JEPA (arXiv)", "url": "https://arxiv.org/abs/2301.08243" },
+              { "name": "Meta AI blog", "url": "https://ai.meta.com/blog/yann-lecun-ai-model-i-jepa/" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "uuid": "e2",
+      "query_str": "And for video?",
+      "display_model": "pplx_pro",
+      "text": "[{\"step_type\":\"SEARCH_RESULTS\",\"content\":{\"web_results\":[{\"name\":\"V-JEPA 2\",\"url\":\"https://ai.meta.com/research/vjepa/\"}]}},{\"step_type\":\"FINAL\",\"content\":{\"answer\":\"{\\\"answer\\\":\\\"**V-JEPA** extends the idea to video, predicting masked spatio-temporal regions in latent space.\\\",\\\"web_results\\\":[]}\"}}]"
+    }
+  ]
+}
