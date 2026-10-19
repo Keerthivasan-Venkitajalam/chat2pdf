@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head><title>Gemini</title></head>
+<body>
+  <!-- Structure modelled on gemini.google.com's rendered conversation (custom elements). -->
+  <side-navigation>
+    <div class="conversation selected"><div class="conversation-title">Binary search in Rust</div></div>
+  </side-navigation>
+  <infinite-scroller id="chat-history">
+    <div class="conversation-container">
+      <user-query>
+        <div class="query-content">
+          <div class="query-text"><p class="query-text-line">Write a binary search in Rust.</p><p class="query-text-line">Explain the complexity.</p></div>
+        </div>
+      </user-query>
+      <model-response>
+        <model-thoughts><div class="thoughts-content"><p>The user wants an idiomatic iterative version.</p></div></model-thoughts>
+        <message-content>
+          <div class="markdown markdown-main-panel">
+            <p>Here is an iterative version. It runs in <span class="math-inline" data-math="O(\log n)">O(log n)</span> time.</p>
+            <code-block>
+              <div class="code-block-decoration"><span>Rust</span><button><mat-icon>content_copy</mat-icon>Copy code</button></div>
+              <pre><code class="code-container">fn binary_search(xs: &amp;[i32], target: i32) -&gt; Option&lt;usize&gt; {
+    let (mut lo, mut hi) = (0, xs.len());
+    while lo &lt; hi {
+        let mid = lo + (hi - lo) / 2;
+        match xs[mid].cmp(&amp;target) {
+            std::cmp::Ordering::Equal =&gt; return Some(mid),
+            std::cmp::Ordering::Less =&gt; lo = mid + 1,
+            std::cmp::Ordering::Greater =&gt; hi = mid,
+        }
+    }
+    None
+}</code></pre>
+            </code-block>
+            <div class="math-block" data-math="T(n) = T(n/2) + O(1)">T(n) = T(n/2) + O(1)</div>
+            <table><thead><tr><th>Case</th><th>Steps</th></tr></thead><tbody><tr><td>Best</td><td>1</td></tr><tr><td>Worst</td><td><strong>log n</strong></td></tr></tbody></table>
+          </div>
+        </message-content>
+      </model-response>
+      <user-query>
+        <div class="query-content"><div class="query-text"><p class="query-text-line">Plot the step counts.</p></div></div>
+      </user-query>
+      <model-response>
+        <message-content><div class="markdown"><p>Here is the chart.</p></div></message-content>
+        <generated-image><img src="https://lh3.googleusercontent.com/generated-chart.png" alt="Step count chart"></generated-image>
+      </model-response>
+    </div>
+  </infinite-scroller>
+</body>
+</html>
