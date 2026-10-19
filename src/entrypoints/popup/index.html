@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chat2PDF</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <form id="form">
+      <header>
+        <img src="/icon/48.png" alt="" width="34" height="34" />
+        <div class="title">
+          <h1>Chat2PDF <span id="site" class="badge"></span></h1>
+          <p id="chat">Looking for a conversation…</p>
+        </div>
+      </header>
+
+      <div role="radiogroup" aria-label="Format">
+        <fieldset class="segmented four">
+          <label><input type="radio" name="format" value="pdf" checked /><span>PDF</span></label>
+          <label><input type="radio" name="format" value="docx" /><span>Word</span></label>
+          <label><input type="radio" name="format" value="html" /><span>Web page</span></label>
+          <label><input type="radio" name="format" value="markdown" /><span>Markdown</span></label>
+        </fieldset>
+        <fieldset class="chips">
+          <span>Data</span>
+          <label><input type="radio" name="format" value="json" /><span>JSON</span></label>
+          <label><input type="radio" name="format" value="txt" /><span>Plain text</span></label>
+        </fieldset>
+      </div>
+
+      <div class="group" data-formats="pdf docx html">
+        <div class="row" data-formats="pdf html">
+          <span>Appearance</span>
+          <fieldset class="segmented mini" aria-label="Appearance">
+            <label><input type="radio" name="theme" value="light" checked /><span>Light</span></label>
+            <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+          </fieldset>
+        </div>
+        <div class="row" data-formats="pdf docx">
+          <span>Paper</span>
+          <fieldset class="segmented mini" aria-label="Paper size">
+            <label><input type="radio" name="paper" value="a4" checked /><span>A4</span></label>
+            <label><input type="radio" name="paper" value="us-letter" /><span>Letter</span></label>
+          </fieldset>
+        </div>
+      </div>
+
+      <section data-formats="pdf docx html" aria-labelledby="reading-title">
+        <h2 id="reading-title">Reading comfort</h2>
+        <div class="group">
+          <label class="row">
+            <span>Style</span>
+            <select name="profile">
+              <option value="standard">Standard</option>
+              <option value="dyslexia">Dyslexia-friendly</option>
+              <option value="adhd">ADHD focus</option>
+              <option value="low-vision">Low vision</option>
+              <option value="visual-stress">Visual stress</option>
+              <option value="calm">Calm &amp; minimal</option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
+
+          <section id="preview" class="preview" aria-label="Preview of the reading settings">
+            <p class="who">You</p>
+            <p class="body"></p>
+          </section>
+
+          <details id="adjust">
+            <summary class="row"><span>Customise</span><span class="chev" aria-hidden="true"></span></summary>
+            <label class="row">
+              <span>Font</span>
+              <select name="r.font">
+                <option value="inter">Inter</option>
+                <option value="lexend">Lexend</option>
+                <option value="atkinson">Atkinson Hyperlegible</option>
+                <option value="opendyslexic">OpenDyslexic</option>
+                <option value="libertinus">Libertinus Serif</option>
+              </select>
+            </label>
+            <label class="row">
+              <span>Page colour</span>
+              <select name="r.tint">
+                <option value="none">White</option>
+                <option value="cream">Cream</option>
+                <option value="blue">Soft blue</option>
+                <option value="mint">Mint</option>
+                <option value="peach">Peach</option>
+                <option value="lilac">Lilac</option>
+                <option value="grey">Soft grey</option>
+              </select>
+            </label>
+            <label class="row slider"><span>Text size</span><output data-for="r.size"></output>
+              <input type="range" name="r.size" min="0.8" max="2" step="0.05" /></label>
+            <label class="row slider"><span>Line spacing</span><output data-for="r.lineHeight"></output>
+              <input type="range" name="r.lineHeight" min="1.2" max="2.4" step="0.05" /></label>
+            <label class="row slider"><span>Letter spacing</span><output data-for="r.letterSpacing"></output>
+              <input type="range" name="r.letterSpacing" min="0" max="0.15" step="0.01" /></label>
+            <label class="row slider"><span>Word spacing</span><output data-for="r.wordSpacing"></output>
+              <input type="range" name="r.wordSpacing" min="80" max="200" step="5" /></label>
+            <label class="row"><span>Bold instead of italics</span><input type="checkbox" class="switch" name="r.boldEmphasis" /></label>
+            <label class="row"><span>Shorter lines</span><input type="checkbox" class="switch" name="r.shortLines" /></label>
+            <label class="row"><span>High contrast</span><input type="checkbox" class="switch" name="r.highContrast" /></label>
+            <label class="row"><span>Space between messages</span><input type="checkbox" class="switch" name="r.separateTurns" /></label>
+            <label class="row"><span>Minimal design</span><input type="checkbox" class="switch" name="r.minimal" /></label>
+            <label class="row" title="Some readers find this helps them keep their place; studies have not shown a general speed benefit."><span>Bold word beginnings</span><input type="checkbox" class="switch" name="r.wordAnchors" /></label>
+          </details>
+        </div>
+        <p id="profile-help" class="note"></p>
+      </section>
+
+      <h2>Include</h2>
+      <div class="group">
+        <label class="row">
+          <span>Messages</span>
+          <select name="messages">
+            <option value="all">All messages</option>
+            <option value="choose">Choose…</option>
+          </select>
+        </label>
+        <div id="picker" class="picker" hidden>
+          <div class="picker-bar"><span id="picker-count"></span><button type="button" class="link" data-pick="all">All</button><button type="button" class="link" data-pick="none">None</button></div>
+          <ul id="picker-list" aria-label="Messages to export"></ul>
+        </div>
+        <label class="row"><span>Reasoning</span><input type="checkbox" class="switch" name="includeReasoning" /></label>
+        <label class="row"><span>Code, searches &amp; tool output</span><input type="checkbox" class="switch" name="includeToolCalls" /></label>
+        <label class="row"><span>Timestamps</span><input type="checkbox" class="switch" name="includeTimestamps" /></label>
+        <label class="row" data-formats="pdf docx html"><span>Draw diagrams</span><input type="checkbox" class="switch" name="renderDiagrams" /></label>
+        <label class="row" data-formats="pdf"><span>Contents page</span><input type="checkbox" class="switch" name="contents" /></label>
+        <label class="row" data-formats="pdf"><span>Fonts for other scripts</span><input type="checkbox" class="switch" name="extraFonts" /></label>
+      </div>
+      <p class="note" data-formats="pdf">Fetches only a font file when a chat uses Tamil, Hindi, Chinese, Arabic and similar scripts.</p>
+
+      <div class="dock">
+        <button id="export" type="submit" disabled>Export PDF</button>
+        <div id="status" class="status" hidden>
+          <div class="track"><div class="bar"></div></div>
+          <p class="msg" aria-live="polite"></p>
+        </div>
+        <footer>Processed on your device. Your chats never leave it.</footer>
+      </div>
+    </form>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
