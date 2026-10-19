@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.3.0] - 2026-10-15
+
+### Added
+- Accessible PDFs to the PDF/UA-1 rules: formulas carry their LaTeX as alternative text, logos and avatars are marked as decoration (artifacts), and the cover title is tagged as the document title.
+- `npm run check:pdfua`: compiles every document the tests typeset with the native Typst 0.14.2 CLI (SHA-256-pinned download) in PDF/UA-1 mode; runs in CI. All 19 pass.
+
+### Changed
+- Headings inside an answer are renumbered to nest under their message without gaps, in PDF, Word and web pages (an answer that starts at `###` no longer jumps two outline levels). Their sizes are unchanged.
+
+## [0.2.0] - 2026-10-15
+
+### Added
+- Grok and DeepSeek support (experimental): active branch, thinking, citations turned into numbered source links, uploads and generated images.
+- Web page export: one self-contained file with embedded images, fonts and diagrams, MathML, coloured code with copy buttons, collapsible reasoning, a contents sidebar, a light/dark toggle and a print stylesheet.
+- JSON (the full site-neutral model, images embedded) and plain-text exports.
+- Mermaid diagrams drawn as vector figures in PDF and web pages and as pictures in Word, using Mermaid's own prebuilt files loaded only when a chat has diagrams.
+- Choose which messages to export, from a list in the popup.
+- PDF contents page listing each question; document language detected from the chat.
+- Real brand logos for each assistant and about 50 programming languages; Inter Tight display type; Inter and JetBrains Mono embedded in Word files.
+- Firefox end-to-end test for diagrams in the background page.
+- Biome lint and format, coverage gates, CycloneDX SBOM, CI with Chromium and Firefox end-to-end runs and Mozilla's add-on linter, CodeQL, OpenSSF Scorecard, Dependabot, release workflow with build provenance.
+
+### Fixed
+- The Firefox end-to-end test ran a stale build; it now uses the e2e build output.
+- Mermaid bundled into Firefox's background script exceeded the 5 MB addons.mozilla.org's validator can parse.
+
+## [0.1.0] - 2026-10-14
+
+### Added
+- First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
+
+[Unreleased]: ../../compare/v0.3.0...HEAD
+[0.3.0]: ../../compare/v0.2.0...v0.3.0
+[0.2.0]: ../../compare/v0.1.0...v0.2.0
+[0.1.0]: ../../releases/tag/v0.1.0
