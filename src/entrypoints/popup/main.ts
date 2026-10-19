@@ -1,0 +1,332 @@
+import { adapterFor } from '@/adapters';
+import { siteIcon, svgDataUrl } from '@/brand';
+import type { RuntimeMessage } from '@/messaging';
+import { FONTS, normaliseReading, PROFILES, TINTS, wordAnchorRuns, type Profile, type ReadingOptions } from '@/model/reading';
+import { DEFAULT_OPTIONS, SOURCES, type ExportOptions, type Format } from '@/model/types';
+
+const form = document.querySelector<HTMLFormElement>('#form')!;
+const button = document.querySelector<HTMLButtonElement>('#export')!;
+const chatLabel = document.querySelector<HTMLElement>('#chat')!;
+const siteLabel = document.querySelector<HTMLElement>('#site')!;
+const status = document.querySelector<HTMLElement>('#status')!;
+const statusMsg = status.querySelector<HTMLElement>('.msg')!;
+const bar = status.querySelector<HTMLElement>('.bar')!;
+const profileHelp = document.querySelector<HTMLElement>('#profile-help')!;
+const preview = document.querySelector<HTMLElement>('#preview')!;
+const previewBody = preview.querySelector<HTMLElement>('.body')!;
+const picker = document.querySelector<HTMLElement>('#picker')!;
+const pickerList = document.querySelector<HTMLUListElement>('#picker-list')!;
+const pickerCount = document.querySelector<HTMLElement>('#picker-count')!;
+
+let tabId: number | undefined;
+let jobId: string | undefined;
+
+async function loadOptions(): Promise<ExportOptions> {
+  const { options } = await browser.storage.local.get('options');
+  const stored = (options ?? {}) as Partial<ExportOptions>;
+  const format = FORMATS.includes(stored.format as Format) ? stored.format! : DEFAULT_OPTIONS.format;
+  return { ...DEFAULT_OPTIONS, ...stored, format, messageIds: undefined, reading: normaliseReading(stored.reading) };
+}
+
+function readForm(): ExportOptions {
+  const data = new FormData(form);
+  const checked = (name: string) => data.get(name) === 'on';
+  const format = data.get('format') as Format;
+  return {
+    format: FORMATS.includes(format) ? format : 'pdf',
+    theme: data.get('theme') === 'dark' ? 'dark' : 'light',
+    paper: data.get('paper') === 'us-letter' ? 'us-letter' : 'a4',
+    includeReasoning: checked('includeReasoning'),
+    includeToolCalls: checked('includeToolCalls'),
+    includeTimestamps: checked('includeTimestamps'),
+    contents: checked('contents'),
+    renderDiagrams: checked('renderDiagrams'),
+    extraFonts: checked('extraFonts'),
+    messageIds: data.get('messages') === 'choose' ? [...pickerList.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value) : undefined,
+    reading: readReading(data),
+  };
+}
+
+const READING_KEYS = [
+  'font',
+  'tint',
+  'size',
+  'lineHeight',
+  'letterSpacing',
+  'wordSpacing',
+  'boldEmphasis',
+  'shortLines',
+  'highContrast',
+  'wordAnchors',
+  'minimal',
+  'separateTurns',
+] as const;
+
+function readReading(data: FormData): ReadingOptions {
+  const num = (k: string) => Number(data.get(`r.${k}`));
+  const on = (k: string) => data.get(`r.${k}`) === 'on';
+  return normaliseReading({
+    profile: data.get('profile') as Profile,
+    font: data.get('r.font') as ReadingOptions['font'],
+    tint: data.get('r.tint') as ReadingOptions['tint'],
+    size: num('size'),
+    lineHeight: num('lineHeight'),
+    letterSpacing: num('letterSpacing'),
+    wordSpacing: num('wordSpacing'),
+    boldEmphasis: on('boldEmphasis'),
+    shortLines: on('shortLines'),
+    highContrast: on('highContrast'),
+    wordAnchors: on('wordAnchors'),
+    minimal: on('minimal'),
+    separateTurns: on('separateTurns'),
+  });
+}
+
+function writeReading(r: ReadingOptions) {
+  (form.elements.namedItem('profile') as HTMLSelectElement).value = r.profile;
+  for (const key of READING_KEYS) {
+    const el = form.elements.namedItem(`r.${key}`) as HTMLInputElement | HTMLSelectElement | null;
+    if (!el) continue;
+    if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = !!r[key];
+    else el.value = String(r[key]);
+  }
+  updateReadingUi(r);
+}
+
+const SAMPLE = 'Tokens refill at a steady rate, so a short burst is fine but a long one is not. This is *important*: keep the bucket small.';
+
+/** Shows each slider's value and a live preview with the real fonts. */
+function updateReadingUi(r: ReadingOptions) {
+  const fmt: Record<string, string> = {
+    'r.size': `${Math.round(r.size * 100)}%`,
+    'r.lineHeight': r.lineHeight.toFixed(2),
+    'r.letterSpacing': `${r.letterSpacing.toFixed(2)} em`,
+    'r.wordSpacing': `${Math.round(r.wordSpacing)}%`,
+  };
+  for (const o of form.querySelectorAll<HTMLOutputElement>('output[data-for]')) o.textContent = fmt[o.dataset.for!] ?? '';
+  // Filled part of each slider track (Firefox draws it natively).
+  form.querySelectorAll<HTMLInputElement>('input[type="range"]').forEach((el) => {
+    const min = Number(el.min),
+      max = Number(el.max);
+    el.style.setProperty('--p', `${((Number(el.value) - min) / (max - min)) * 100}%`);
+  });
+  profileHelp.textContent = r.profile === 'custom' ? 'Your own settings.' : PROFILES[r.profile].description;
+
+  const s = preview.style;
+  s.fontFamily = `"${FONTS[r.font].family}", system-ui, sans-serif`;
+  s.fontSize = `${Math.round(13 * r.size)}px`;
+  s.lineHeight = String(r.lineHeight);
+  s.letterSpacing = `${r.letterSpacing}em`;
+  s.wordSpacing = `${((r.wordSpacing - 100) / 100) * 0.25}em`;
+  s.background = TINTS[r.tint].hex;
+  s.color = r.highContrast ? '#000' : '#1f2328';
+  s.maxWidth = r.shortLines ? '30em' : '';
+  preview.classList.toggle('minimal', r.minimal);
+  previewBody.replaceChildren();
+  for (const part of SAMPLE.split(/(\*[^*]+\*)/)) {
+    const emphasis = part.startsWith('*');
+    const text = emphasis ? part.slice(1, -1) : part;
+    const holder = emphasis ? document.createElement(r.boldEmphasis ? 'strong' : 'em') : document.createDocumentFragment();
+    for (const run of r.wordAnchors ? wordAnchorRuns(text) : [{ text, anchor: false }]) {
+      if (run.anchor) {
+        const b = document.createElement('b');
+        b.textContent = run.text;
+        holder.append(b);
+      } else holder.append(run.text);
+    }
+    previewBody.append(holder);
+  }
+}
+
+function writeForm(o: ExportOptions) {
+  writeReading(o.reading);
+  for (const [key, value] of Object.entries(o)) {
+    if (key === 'reading' || key === 'messageIds') continue;
+    const fields = form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(`[name="${key}"]`);
+    fields.forEach((el) => {
+      if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = !!value;
+      else if (el instanceof HTMLInputElement && el.type === 'radio') el.checked = el.value === value;
+      else el.value = String(value);
+    });
+  }
+  applyFormat(o.format);
+  button.textContent = exportLabel();
+}
+
+const FORMATS: Format[] = ['pdf', 'docx', 'html', 'markdown', 'json', 'txt'];
+const FORMAT_NAMES: Record<Format, string> = { pdf: 'PDF', docx: 'Word', html: 'Web Page', markdown: 'Markdown', json: 'JSON', txt: 'Text' };
+
+/** Shows only the options that apply to the chosen format. */
+function applyFormat(format: Format) {
+  document.body.dataset.format = format;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-formats]')) el.hidden = !el.dataset.formats!.split(' ').includes(format);
+}
+
+/** Persisted options: everything but the per-chat message choice. */
+const storable = (o: ExportOptions): ExportOptions => ({ ...o, messageIds: undefined });
+const exportLabel = () => `Export ${FORMAT_NAMES[readForm().format]}`;
+
+function showStatus(message: string, fraction?: number, state: 'running' | 'done' | 'error' = 'running') {
+  status.hidden = false;
+  status.dataset.state = state;
+  statusMsg.textContent = message;
+  if (fraction !== undefined) bar.style.width = `${Math.round(Math.min(1, fraction) * 100)}%`;
+  button.disabled = state === 'running';
+  button.textContent = state === 'running' ? 'Exporting…' : exportLabel();
+}
+
+/** Makes sure our content script is in the tab (it isn't in tabs opened before install). */
+async function ping(id: number): Promise<{ conversation: boolean; busy: boolean; experimental?: boolean } | undefined> {
+  const send = () => browser.tabs.sendMessage(id, { type: 'c2p:ping' } satisfies RuntimeMessage);
+  try {
+    return await send();
+  } catch {
+    try {
+      await browser.scripting.executeScript({ target: { tabId: id }, files: ['/content-scripts/content.js'] });
+      return await send();
+    } catch {
+      return undefined;
+    }
+  }
+}
+
+async function init() {
+  writeForm(await loadOptions());
+
+  // ?tab=<id> or ?tabUrl=<match pattern> let automated tests drive the popup as a normal page.
+  const params = new URLSearchParams(location.search);
+  const override = Number(params.get('tab'));
+  const byUrl = params.get('tabUrl');
+  const tab = override
+    ? await browser.tabs.get(override)
+    : byUrl
+      ? (await browser.tabs.query({ url: byUrl }))[0]
+      : (await browser.tabs.query({ active: true, currentWindow: true }))[0];
+  tabId = tab?.id;
+  const adapter = tab?.url ? adapterFor(tab.url) : undefined;
+  if (!tabId || !adapter) {
+    chatLabel.textContent = 'Open a ChatGPT, Claude, Gemini, Perplexity, Grok or DeepSeek conversation to export it.';
+    return;
+  }
+  const site = SOURCES[adapter.source].name;
+  const state = await ping(tabId);
+  if (!state) {
+    chatLabel.textContent = `Reload the ${site} tab, then try again.`;
+  } else if (!state.conversation) {
+    chatLabel.textContent = `Open a ${site} conversation (not the home page).`;
+  } else {
+    const title = (tab.title ?? '').replace(/\s*[-|]\s*(ChatGPT|Claude|Gemini|Perplexity|Grok|DeepSeek)$/i, '').trim();
+    chatLabel.textContent = title || `${site} conversation`;
+    chatLabel.title = chatLabel.textContent;
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const logo = Object.assign(document.createElement('img'), {
+      src: svgDataUrl(siteIcon(adapter.source, dark ? '#f5f5f7' : '#1d1d1f')),
+      alt: '',
+      width: 13,
+      height: 13,
+    });
+    siteLabel.replaceChildren(logo, state.experimental ? `${site} · experimental` : site);
+    siteLabel.title = state.experimental ? `${site} is read from the page, so a site redesign can break it.` : '';
+    button.disabled = state.busy;
+    if (state.busy) showStatus('An export is already running in this tab.');
+  }
+}
+
+form.addEventListener('change', async (e) => {
+  const target = e.target as HTMLInputElement | HTMLSelectElement;
+  if (target.name === 'profile' && target.value !== 'custom') {
+    // A preset fills in every individual setting.
+    writeReading(PROFILES[target.value as Exclude<Profile, 'custom'>].options);
+  } else if (target.name.startsWith('r.')) {
+    // Changing any individual setting makes it a custom profile.
+    (form.elements.namedItem('profile') as HTMLSelectElement).value = 'custom';
+  }
+  // A finished export's message is about the old settings.
+  if (status.dataset.state !== 'running') status.hidden = true;
+  if (target.name === 'messages') {
+    picker.hidden = target.value !== 'choose';
+    if (target.value === 'choose') await loadPicker();
+    else button.disabled = !tabId || (!status.hidden && status.dataset.state === 'running');
+  }
+  if (target.closest('#picker')) updatePickerCount();
+  const options = readForm();
+  updateReadingUi(options.reading);
+  applyFormat(options.format);
+  if (!button.disabled || status.hidden) button.textContent = exportLabel();
+  await browser.storage.local.set({ options: storable(options) });
+});
+
+// ---------- message picker ----------
+
+let pickerLoaded = false;
+
+async function loadPicker() {
+  if (pickerLoaded || !tabId) return;
+  pickerList.replaceChildren(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'Reading the conversation…' }));
+  pickerCount.textContent = '';
+  try {
+    const res = await browser.tabs.sendMessage(tabId, { type: 'c2p:outline' } satisfies RuntimeMessage);
+    if (!res?.ok) throw new Error(res?.error ?? 'The page did not respond.');
+    pickerList.replaceChildren(
+      ...res.messages.map((m: { id: string; role: string; label: string; preview: string }) => {
+        const li = document.createElement('li');
+        li.className = m.role;
+        const label = document.createElement('label');
+        const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: m.id, checked: true });
+        const role = Object.assign(document.createElement('span'), { className: 'role', textContent: m.label });
+        const text = Object.assign(document.createElement('span'), { className: 'text', textContent: m.preview, title: m.preview });
+        label.append(box, role, text);
+        li.append(label);
+        return li;
+      }),
+    );
+    pickerLoaded = true;
+  } catch (e) {
+    pickerList.replaceChildren(Object.assign(document.createElement('li'), { className: 'empty', textContent: e instanceof Error ? e.message : String(e) }));
+  }
+  updatePickerCount();
+}
+
+function updatePickerCount() {
+  const boxes = [...pickerList.querySelectorAll<HTMLInputElement>('input')];
+  const n = boxes.filter((b) => b.checked).length;
+  pickerCount.textContent = boxes.length ? `${n} of ${boxes.length} selected` : '';
+  if (!picker.hidden) button.disabled = n === 0 || (!status.hidden && status.dataset.state === 'running');
+}
+
+picker.addEventListener('click', (e) => {
+  const action = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]')?.dataset.pick;
+  if (!action) return;
+  for (const b of pickerList.querySelectorAll<HTMLInputElement>('input')) b.checked = action === 'all';
+  updatePickerCount();
+});
+
+// Sliders update the preview while dragging.
+form.addEventListener('input', (e) => {
+  if ((e.target as HTMLInputElement).type !== 'range') return;
+  (form.elements.namedItem('profile') as HTMLSelectElement).value = 'custom';
+  updateReadingUi(readForm().reading);
+});
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!tabId) return;
+  const options = readForm();
+  await browser.storage.local.set({ options: storable(options) });
+  showStatus('Starting…', 0.02);
+  try {
+    const res = await browser.tabs.sendMessage(tabId, { type: 'c2p:start', options } satisfies RuntimeMessage);
+    if (!res?.ok) throw new Error(res?.error ?? 'The page did not respond. Reload it and try again.');
+    jobId = res.jobId;
+  } catch (err) {
+    showStatus(err instanceof Error ? err.message : String(err), undefined, 'error');
+  }
+});
+
+browser.runtime.onMessage.addListener((raw) => {
+  const msg = raw as RuntimeMessage;
+  if (msg.type === 'c2p:progress' && msg.jobId === jobId) showStatus(msg.message, msg.fraction, msg.state);
+  return false;
+});
+
+init().catch((e) => showStatus(String(e?.message ?? e), undefined, 'error'));
