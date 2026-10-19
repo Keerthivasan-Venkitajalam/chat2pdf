@@ -1,0 +1,10 @@
+node_modules/
+.output/
+.wxt/
+out/
+coverage/
+*.log
+sbom.cdx.json
+# Fonts are fetched and checksum-verified by `npm run fonts`
+public/fonts/
+.tools/
