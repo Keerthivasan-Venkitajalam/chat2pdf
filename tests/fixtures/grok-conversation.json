@@ -1,0 +1,65 @@
+{
+  "meta": {
+    "conversation": {
+      "conversationId": "0b6f3c2e-8a41-4d0e-9f7b-5c1a2d3e4f50",
+      "title": "Kalman filter intuition",
+      "createTime": "2026-10-10T09:00:00.000Z",
+      "modifyTime": "2026-10-10T09:12:00.000Z"
+    }
+  },
+  "responses": [
+    {
+      "responseId": "r1",
+      "parentResponseId": null,
+      "sender": "human",
+      "message": "Explain the Kalman filter update step.\nKeep it short.",
+      "createTime": "2026-10-10T09:00:00.000Z",
+      "fileAttachmentsMetadata": [
+        { "fileMetadataId": "fm1", "fileName": "trajectory.png", "fileMimeType": "image/png", "fileUri": "users/u1/fm1/content" },
+        { "fileMetadataId": "fm2", "fileName": "sensor-log.csv", "fileMimeType": "text/csv", "fileSize": 20480 }
+      ]
+    },
+    {
+      "responseId": "r2-old",
+      "parentResponseId": "r1",
+      "sender": "assistant",
+      "message": "OLD-REGENERATED-AWAY answer.",
+      "createTime": "2026-10-10T09:01:00.000Z",
+      "model": "grok-4"
+    },
+    {
+      "responseId": "r2",
+      "parentResponseId": "r1",
+      "sender": "ASSISTANT",
+      "message": "The update blends prediction and measurement with the **Kalman gain**<grok:render card_id=\"c1\" card_type=\"citation_card\" type=\"render_inline_citation\">\n<argument name=\"citation_id\">0</argument>\n</grok:render>:\n\n$$K_k = P_k^- H^T (H P_k^- H^T + R)^{-1}$$\n\nThen \\(\\hat{x}_k = \\hat{x}_k^- + K_k (z_k - H \\hat{x}_k^-)\\).<grok:render type=\"render_inline_citation\"><argument name=\"citation_id\">1</argument></grok:render>",
+      "createTime": "2026-10-10T09:02:00.000Z",
+      "model": "grok-4",
+      "thinkingTrace": "User wants the update equations. Gain first, then the state correction.",
+      "webSearchResults": [
+        { "url": "https://en.wikipedia.org/wiki/Kalman_filter", "title": "Kalman filter - Wikipedia", "preview": "..." },
+        { "url": "https://www.kalmanfilter.net/kalman1d.html", "title": "Kalman Filter in one dimension" }
+      ],
+      "cardAttachmentsJson": [
+        "{\"id\":\"c1\",\"type\":\"render_searched_card\",\"url\":\"https://en.wikipedia.org/wiki/Kalman_filter\",\"title\":\"Kalman filter - Wikipedia\"}",
+        "not json"
+      ]
+    },
+    {
+      "responseId": "r3",
+      "parentResponseId": "r2",
+      "sender": "human",
+      "message": "Draw me the loop.",
+      "createTime": "2026-10-10T09:05:00.000Z"
+    },
+    {
+      "responseId": "r4",
+      "parentResponseId": "r3",
+      "sender": "assistant",
+      "message": "Here it is:\n\n```mermaid\nflowchart LR\n  P[Predict] --> U[Update]\n  U --> P\n```\n\nAnd an image.",
+      "createTime": "2026-10-10T09:06:00.000Z",
+      "model": "grok-4",
+      "generatedImageUrls": ["users/u1/generated/g1/image.jpg"]
+    },
+    { "responseId": "ctl", "parentResponseId": "r4", "sender": "assistant", "isControl": true, "message": "control" }
+  ]
+}
