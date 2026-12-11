@@ -1,8 +1,23 @@
 # Chat2PDF
 
+<img alt="Chat2PDF: every AI chat, beautifully typeset. The popup next to an exported PDF of a ChatGPT conversation." src="store/screenshot-1-hero.jpg" width="900">
+
 Export **ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek** conversations to beautifully typeset **PDF**, editable **Word (.docx)**, a self-contained **web page**, **Markdown**, **JSON** and **plain text**, entirely on your device. Chrome, Edge, Brave and other Chromium browsers, Firefox, and Safari (via Xcode).
 
 Chat2PDF reads conversations through the same data the chat page uses, so long chats are never cut off by lazy loading. PDFs are typeset by [Typst](https://typst.app) compiled to WebAssembly and running inside the extension. The result is a real document, not a screenshot: selectable text, vector math, clickable links, a bookmark per message, page numbers, running headers and an accessibility-tagged structure. Word files use native headings, tables, lists and **editable Word equations**. **Mermaid diagrams are drawn as real vector diagrams** in PDF, Word and web pages, not left as code.
+
+<table>
+<tr>
+<td width="50%"><img alt="PDF: math, code and tables, typeset for real" src="store/screenshot-2-pdf.jpg"></td>
+<td width="50%"><img alt="Word: equations you can edit in Word" src="store/screenshot-3-word.jpg"></td>
+</tr>
+<tr>
+<td><img alt="Reading comfort: presets for dyslexia, ADHD, low vision and visual stress" src="store/screenshot-4-reading.jpg"></td>
+<td><img alt="Private by design: your chats never leave your device" src="store/screenshot-5-private.jpg"></td>
+</tr>
+</table>
+
+<sub>Every image is real output: pages of exported PDFs and Word files and the built popup, composed by <code>scripts/store-assets.mjs</code>. Listing copy, permission justifications and privacy answers for the browser stores are in <a href="store/README.md">store/README.md</a>.</sub>
 
 ### What sets it apart
 
