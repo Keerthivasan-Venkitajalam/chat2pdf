@@ -11,6 +11,7 @@ Everything the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons (AMO
 | `screenshot-3-word.jpg` | 1280 × 800 | Screenshot 3: Word output, rendered by LibreOffice |
 | `screenshot-4-reading.jpg` | 1280 × 800 | Screenshot 4: reading comfort |
 | `screenshot-5-private.jpg` | 1280 × 800 | Screenshot 5: privacy, dark pages |
+| `feature-history.jpg` | 1280 × 800 | Searching and exporting an official data export (README; optional) |
 | `feature-several-chats.jpg` | 1280 × 800 | Several chats at once (README; optional for stores that take more than five) |
 | `promo-small-440x280.jpg` | 440 × 280 | Chrome small promo tile |
 | `promo-marquee-1400x560.jpg` | 1400 × 560 | Chrome marquee promo tile |
@@ -38,6 +39,7 @@ All are 24-bit JPEG without transparency, as the Chrome Web Store requires.
 > • Works with ChatGPT and Claude, plus Gemini, Perplexity, Grok and DeepSeek (experimental). Long chats are never cut off: the extension reads the same data the chat page uses.
 > • Reading comfort: presets for dyslexia, ADHD, low vision and visual stress, with a live preview. Choose the font (Lexend, Atkinson Hyperlegible, OpenDyslexic and more), size, spacing and page colour.
 > • Press Alt+Shift+P to export the open chat with your last settings, without opening the popup.
+> • Open the data export that ChatGPT or Claude emails you: search your whole history, read any chat, and export what you want to keep.
 > • Export several chats at once from ChatGPT and Claude: search your history, tick up to 100 chats and get one ZIP with an index page.
 > • Pick which messages to export, and whether to include reasoning, tool output and timestamps.
 >
