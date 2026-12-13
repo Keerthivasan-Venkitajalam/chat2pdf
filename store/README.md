@@ -11,6 +11,7 @@ Everything the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons (AMO
 | `screenshot-3-word.jpg` | 1280 × 800 | Screenshot 3: Word output, rendered by LibreOffice |
 | `screenshot-4-reading.jpg` | 1280 × 800 | Screenshot 4: reading comfort |
 | `screenshot-5-private.jpg` | 1280 × 800 | Screenshot 5: privacy, dark pages |
+| `feature-several-chats.jpg` | 1280 × 800 | Several chats at once (README; optional for stores that take more than five) |
 | `promo-small-440x280.jpg` | 440 × 280 | Chrome small promo tile |
 | `promo-marquee-1400x560.jpg` | 1400 × 560 | Chrome marquee promo tile |
 | `../public/icon/128.png` | 128 × 128 | Store icon |
@@ -37,6 +38,7 @@ All are 24-bit JPEG without transparency, as the Chrome Web Store requires.
 > • Works with ChatGPT and Claude, plus Gemini, Perplexity, Grok and DeepSeek (experimental). Long chats are never cut off: the extension reads the same data the chat page uses.
 > • Reading comfort: presets for dyslexia, ADHD, low vision and visual stress, with a live preview. Choose the font (Lexend, Atkinson Hyperlegible, OpenDyslexic and more), size, spacing and page colour.
 > • Press Alt+Shift+P to export the open chat with your last settings, without opening the popup.
+> • Export several chats at once from ChatGPT and Claude: search your history, tick up to 100 chats and get one ZIP with an index page.
 > • Pick which messages to export, and whether to include reasoning, tool output and timestamps.
 >
 > Private by design: everything happens on your device. No account, no analytics, no uploads. The only optional network request downloads a font file when a chat uses a script the bundled fonts don't cover (for example Tamil or Chinese), and you can turn it off.
@@ -45,7 +47,7 @@ All are 24-bit JPEG without transparency, as the Chrome Web Store requires.
 
 ## Single purpose
 
-> Export the AI chat conversation open in the current tab to a document file (PDF, Word, web page, Markdown, JSON or text).
+> Export the user's AI chat conversations from the site open in the current tab to document files (PDF, Word, web page, Markdown, JSON or text).
 
 ## Permission justifications
 
@@ -55,7 +57,7 @@ All are 24-bit JPEG without transparency, as the Chrome Web Store requires.
 | `downloads` | Saves the exported file to the user's Downloads folder. |
 | `offscreen` | Runs the Typst typesetter (WebAssembly) in an offscreen document, because the service worker cannot host it. |
 | `scripting` | Adds the exporter to chat tabs that were already open before the extension was installed, so the user doesn't have to reload them. |
-| Host access: chatgpt.com (and chat.openai.com), claude.ai, gemini.google.com, perplexity.ai (and www.), grok.com, chat.deepseek.com | Reads the conversation open in the tab, through the same requests the chat page makes with the user's existing session, when the user presses Export. |
+| Host access: chatgpt.com (and chat.openai.com), claude.ai, gemini.google.com, perplexity.ai (and www.), grok.com, chat.deepseek.com | Reads the conversation open in the tab, through the same requests the chat page makes with the user's existing session, when the user presses Export. When the user chooses "Several chats", it also reads the list of their chats and the ones they tick. |
 | Host access: *.oaiusercontent.com, *.googleusercontent.com, assets.grok.com | Downloads the images inside that conversation so they appear in the exported file. |
 
 **Remote code:** None. All code ships in the package. The WebAssembly typesetter is bundled. Font files downloaded on demand are data, not code.
