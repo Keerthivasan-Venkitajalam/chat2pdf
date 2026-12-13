@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Export from the official ChatGPT and Claude data exports: a page that opens the ZIP they email you, searches every message in it, opens any chat for reading, and exports the chosen ones in any format (one file, or ZIPs with an index page). Handles numbered conversation files, ZIPs inside a ZIP, ZIP64 archives over 4 GB, several exports at once, and untitled or damaged chats. Needs no new permission and contacts neither site.
 - Export several chats at once from ChatGPT and Claude, also from the site's home page: a searchable history in the popup, up to 100 chats in any format, one ZIP with dated names and an index page. Failed chats are skipped and explained, rate limits are waited out, Stop saves what is done, and a reopened popup picks up the running export. Needs no new permission.
 - Keyboard shortcut (Alt+Shift+P, changeable in the browser's shortcut settings) that exports the open conversation with the last-used settings, without the popup. Needs no new permission. The popup shows the assigned keys.
 - Store listing kit in `store/`: five 1280×800 screenshots, the small and marquee promo tiles, listing copy, single-purpose statement, permission justifications, privacy-practice answers and reviewer test steps.
@@ -14,6 +15,7 @@ All notable changes to this project are documented here. The format follows
 - README hero and gallery from the same images.
 
 ### Fixed
+- Files attached to Claude messages that are not images are now listed in the export instead of being left out.
 - In the popup, the labels of the Appearance and Paper controls showed through the export bar when they scrolled under it.
 
 ## [0.3.0] - 2026-10-15
