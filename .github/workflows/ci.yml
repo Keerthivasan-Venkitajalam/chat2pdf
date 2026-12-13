@@ -52,11 +52,13 @@ jobs:
       - run: npm ci
       - name: Fonts (npm packages, plus checksum-pinned CDN files)
         run: npm run fonts
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install --with-deps chromium firefox webkit
       - name: Chrome build, end to end against mock chat sites
         run: npm run build && npm run e2e
       - name: Firefox build, end to end
         run: npm run e2e:firefox
+      - name: Website and web version, in three browsers
+        run: npm run build:site && npm run e2e:site
       - name: Mozilla add-on linter
         run: npx --yes web-ext@8 lint --source-dir .output/firefox-mv2 --self-hosted
       - if: failure()

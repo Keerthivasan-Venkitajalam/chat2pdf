@@ -10,6 +10,9 @@ import { type ExportOptions, type Format, SOURCES } from '@/model/types';
 // A page of its own, not part of the popup: browsers close a popup when a file dialog opens.
 // Everything runs here, engine included, so nothing needs a ChatGPT or Claude tab.
 
+/** True in the web version (src/web), which has no popup and offers sample chats. */
+const web = 'web' in document.documentElement.dataset;
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const form = $<HTMLFormElement>('work');
 const list = $<HTMLUListElement>('list');
@@ -61,6 +64,19 @@ async function openFiles(files: File[]) {
 }
 
 $('file').addEventListener('change', (e) => openFiles([...((e.target as HTMLInputElement).files ?? [])]));
+const sample = $<HTMLButtonElement>('sample');
+sample.hidden = !web;
+sample.addEventListener('click', async () => {
+  sample.disabled = true;
+  const files = await Promise.all(
+    ['chatgpt', 'claude'].map(async (name) => {
+      const res = await fetch(`sample/${name}.zip`);
+      return new File([await res.blob()], `${name}.zip`);
+    }),
+  );
+  sample.disabled = false;
+  await openFiles(files);
+});
 // The whole page accepts a drop; a near miss would otherwise make the browser leave it.
 let dragging = 0;
 const over = (on: boolean) => $('drop').classList.toggle('over', on);
@@ -182,7 +198,9 @@ function updateCount() {
       ? `Saved as several ZIPs of up to ${PART_CHATS} chats, each with an index page.`
       : selected.size > 1
         ? 'Saved as one ZIP with an index page.'
-        : 'Fonts, spacing and colours follow the settings in the toolbar popup.';
+        : web
+          ? ''
+          : 'Fonts, spacing and colours follow the settings in the toolbar popup.';
 }
 
 list.addEventListener('change', (e) => {

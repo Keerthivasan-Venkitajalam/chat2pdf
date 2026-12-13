@@ -104,6 +104,9 @@ button:disabled {
   color: var(--muted);
   font-size: 13.5px;
 }
+.fine a {
+  color: inherit;
+}
 
 /* ---------- opening a file ---------- */
 #start {
@@ -113,8 +116,7 @@ button:disabled {
   text-align: center;
 }
 #start > img {
-  border-radius: 15px;
-  margin-bottom: 22px;
+  margin-bottom: 12px;
 }
 .lede {
   max-width: 540px;
@@ -160,6 +162,9 @@ button:disabled {
 }
 .choose {
   color: var(--blue);
+}
+#sample {
+  margin-top: 18px;
 }
 #problem {
   margin-top: 16px;
