@@ -1,6 +1,8 @@
-import type { Conversation, Source } from '../model/types';
+import type { ChatSummary, Conversation, Source } from '../model/types';
 
 export class CaptureError extends Error {}
+/** The site answered "too many requests"; worth trying again after a wait. */
+export class RateLimitError extends CaptureError {}
 
 export type Progress = (message: string, fraction?: number) => void;
 
@@ -16,8 +18,14 @@ export interface SiteAdapter {
   experimental?: boolean;
   /** The conversation id in this URL, or null when the page is not a conversation. */
   conversationId(url: URL): string | null;
+  /** Reads the conversation at this address. Adapters with `list` don't need it to be the open page. */
   capture(url: URL, onProgress: Progress, viaExtension: ExtensionFetch): Promise<Conversation>;
+  /** The user's chats, most recent first, a page at a time. Only for sites with a history API. */
+  list?(cursor?: string): Promise<{ chats: ChatSummary[]; next?: string }>;
 }
+
+/** Page size for `list`. */
+export const LIST_PAGE = 50;
 
 /** Runs tasks with bounded concurrency. */
 export async function pool<T>(items: T[], size: number, fn: (item: T) => Promise<void>): Promise<void> {

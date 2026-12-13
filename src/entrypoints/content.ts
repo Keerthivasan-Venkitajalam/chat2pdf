@@ -1,7 +1,9 @@
 import { adapterFor, MATCHES } from '@/adapters';
 import { base64Chunks, concatBytes, EXPORT_PORT, fromBase64, type PortIn, type PortOut, type RuntimeMessage } from '@/messaging';
+import { runBatch } from '@/batch';
+import type { Skipped } from '@/export/batch';
 import { messagePreview } from '@/model/filter';
-import { DEFAULT_OPTIONS, SOURCES, type Conversation, type ExportOptions } from '@/model/types';
+import { DEFAULT_OPTIONS, SOURCES, type ChatSummary, type Conversation, type ExportOptions } from '@/model/types';
 
 // End-to-end builds only (VITE_C2P_E2E=1): lets a test page start an export and
 // watch progress, for browsers whose automation can't open extension pages.
@@ -26,7 +28,10 @@ export default defineContentScript({
           site: adapter ? SOURCES[adapter.source].name : undefined,
           experimental: !!adapter?.experimental,
           conversation: !!adapter?.conversationId(new URL(location.href)),
+          list: !!adapter?.list,
           busy: !!running,
+          job: running,
+          batch: !!running && batchRunning,
         });
       } else if (msg.type === 'c2p:outline') {
         captureCached(() => {}).then(
@@ -46,6 +51,22 @@ export default defineContentScript({
       } else if (msg.type === 'c2p:start') {
         if (running) sendResponse({ ok: false, error: 'An export is already running in this tab.', jobId: running });
         else sendResponse({ ok: true, jobId: startExport(msg.options) });
+      } else if (msg.type === 'c2p:list') {
+        const list = adapterFor(location.href)?.list;
+        if (!list) sendResponse({ ok: false, error: 'This site has no chat list to read.' });
+        else {
+          list(msg.cursor).then(
+            (page) => sendResponse({ ok: true, ...page }),
+            (e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }),
+          );
+          return true;
+        }
+      } else if (msg.type === 'c2p:start-batch') {
+        if (running) sendResponse({ ok: false, error: 'An export is already running in this tab.', jobId: running });
+        else sendResponse({ ok: true, jobId: startBatch(msg.chats, msg.options) });
+      } else if (msg.type === 'c2p:stop') {
+        stopRequested = true;
+        sendResponse({ ok: true });
       }
       return false;
     });
@@ -76,33 +97,69 @@ function captureCached(report: (message: string, fraction?: number) => void, fre
   return conv;
 }
 
-function startExport(options: ExportOptions): string {
+/** Runs one job with a progress card, and tells the popup (if open) how it goes. */
+function startJob(run: (jobId: string, report: Report) => Promise<string>, batch = false): string {
   const jobId = crypto.randomUUID();
   running = jobId;
-  const toast = Toast.show();
+  batchRunning = batch;
+  stopRequested = false;
+  const toast = Toast.show(batch ? () => (stopRequested = true) : undefined);
   const report = (message: string, fraction?: number, state: 'running' | 'done' | 'error' = 'running') => {
     toast.update(message, fraction, state);
     if (E2E) window.postMessage({ type: 'c2p:e2e-progress', message, state }, '*');
     browser.runtime.sendMessage({ type: 'c2p:progress', jobId, message, fraction, state } satisfies RuntimeMessage).catch(() => {});
   };
-
-  (async () => {
-    try {
-      // A message choice refers to the capture it was made from; otherwise read the chat afresh.
-      const conv = await captureCached(report, !options.messageIds?.length);
-      report('Starting the PDF engine…', 0.32);
-      const ready = await browser.runtime.sendMessage({ type: 'c2p:ensure-engine' } satisfies RuntimeMessage);
-      if (!ready?.ok) throw new Error(ready?.error ?? 'The export engine did not start');
-      const result = await sendToEngine(jobId, conv, options, report);
-      const extra = result.notes.length ? ` (${result.notes.join('; ')})` : '';
-      report(`Saved ${result.filename}${extra}`, 1, 'done');
-    } catch (e) {
-      report(e instanceof Error ? e.message : String(e), undefined, 'error');
-    } finally {
-      running = undefined;
-    }
-  })();
+  run(jobId, (m, f) => report(m, f))
+    .then((message) => report(message, 1, 'done'))
+    .catch((e) => report(e instanceof Error ? e.message : String(e), undefined, 'error'))
+    .finally(() => (running = undefined));
   return jobId;
+}
+
+function startExport(options: ExportOptions): string {
+  return startJob(async (jobId, report) => {
+    // A message choice refers to the capture it was made from; otherwise read the chat afresh.
+    const conv = await captureCached(report, !options.messageIds?.length);
+    report('Starting the PDF engine…', 0.32);
+    const engine = await openEngine();
+    try {
+      const result = await engine.render(jobId, conv, options, report);
+      if (result.kind !== 'done') throw new Error('The export engine gave an unexpected answer.');
+      return `Saved ${result.filename}${result.notes.length ? ` (${result.notes.join('; ')})` : ''}`;
+    } finally {
+      engine.close();
+    }
+  });
+}
+
+/** Set by Stop; a batch checks it between chats. */
+let stopRequested = false;
+let batchRunning = false;
+
+/** Exports several chats into one ZIP. */
+function startBatch(chats: ChatSummary[], options: ExportOptions): string {
+  return startJob(async (jobId, report) => {
+    const adapter = adapterFor(location.href);
+    if (!adapter?.list) throw new Error('This site does not support exporting several chats.');
+    const site = SOURCES[adapter.source].name;
+    const engine = await openEngine();
+    try {
+      const { done, skipped } = await runBatch(chats, {
+        capture: (chat, step) => adapter.capture(new URL(chat.url), step, fetchViaExtension),
+        render: async (chat, conv, step) => {
+          await engine.render(jobId, conv, { ...options, messageIds: undefined }, step, chat);
+        },
+        report,
+        stopped: () => stopRequested,
+      });
+      if (!done) throw new Error(stopRequested ? 'Stopped. Nothing was saved.' : `No chat could be exported. ${skipped[0]?.reason ?? ''}`.trim());
+      const result = await engine.finish(site, skipped, report);
+      if (result.kind !== 'done') throw new Error('The export engine gave an unexpected answer.');
+      return `Saved ${result.filename}${skipped.length ? `. ${skipped.length} not exported; the index page says why` : ''}`;
+    } finally {
+      engine.close();
+    }
+  }, true);
 }
 
 async function fetchViaExtension(url: string): Promise<{ data: Uint8Array; mimeType: string }> {
@@ -111,42 +168,55 @@ async function fetchViaExtension(url: string): Promise<{ data: Uint8Array; mimeT
   return { data: fromBase64(res.b64), mimeType: res.mimeType };
 }
 
-async function sendToEngine(
-  jobId: string,
-  conv: Conversation,
-  options: ExportOptions,
-  report: (m: string, f?: number) => void,
-): Promise<{ filename: string; notes: string[] }> {
+type Report = (message: string, fraction?: number) => void;
+
+/** A connection to the engine. One export needs one; a batch sends every chat over the same one. */
+async function openEngine() {
+  const ready = await browser.runtime.sendMessage({ type: 'c2p:ensure-engine' } satisfies RuntimeMessage);
+  if (!ready?.ok) throw new Error(ready?.error ?? 'The export engine did not start');
   const port = await connect();
   const fileParts: Uint8Array[] = [];
-  return new Promise((resolve, reject) => {
-    port.onMessage.addListener((raw) => {
-      const msg = raw as PortOut;
-      if (msg.kind === 'progress') report(msg.message, msg.fraction);
-      else if (msg.kind === 'file') {
-        // The engine could not save the file itself (Safari has no downloads API).
-        fileParts.push(fromBase64(msg.b64));
-        if (msg.last) saveFromPage(concatBytes(fileParts.splice(0)), msg.mimeType, msg.filename);
-      } else if (msg.kind === 'done') {
-        resolve(msg);
-        port.disconnect();
-      } else if (msg.kind === 'error') {
-        reject(new Error(msg.message));
-        port.disconnect();
-      }
-    });
-    port.onDisconnect.addListener(() => reject(new Error('The export engine stopped unexpectedly.')));
-
-    // Images travel separately, in chunks, so no single message gets too large.
-    const assets = Object.fromEntries(Object.entries(conv.assets).map(([id, a]) => [id, { ...a, data: undefined }]));
-    const send = (m: PortIn) => port.postMessage(m);
-    send({ kind: 'begin', jobId, options, conversation: { ...conv, assets } });
-    for (const a of Object.values(conv.assets)) {
-      if (!a.data?.length) continue;
-      for (const chunk of base64Chunks(a.data)) send({ kind: 'asset', id: a.id, mimeType: a.mimeType, ...chunk });
-    }
-    send({ kind: 'end' });
+  let report: Report = () => {};
+  let waiting: { resolve: (m: PortOut) => void; reject: (e: Error) => void } | undefined;
+  port.onMessage.addListener((raw) => {
+    const msg = raw as PortOut;
+    if (msg.kind === 'progress') report(msg.message, msg.fraction);
+    else if (msg.kind === 'file') {
+      // The engine could not save the file itself (Safari has no downloads API).
+      fileParts.push(fromBase64(msg.b64));
+      if (msg.last) saveFromPage(concatBytes(fileParts.splice(0)), msg.mimeType, msg.filename);
+    } else if (msg.kind === 'error') waiting?.reject(new Error(msg.message));
+    else waiting?.resolve(msg);
   });
+  port.onDisconnect.addListener(() => waiting?.reject(new Error('The export engine stopped unexpectedly.')));
+  const send = (m: PortIn) => port.postMessage(m);
+  const answer = (r: Report) => {
+    report = r;
+    return new Promise<PortOut>((resolve, reject) => (waiting = { resolve, reject }));
+  };
+
+  return {
+    /** Typesets one chat. With `chat`, the engine keeps the file for the ZIP instead of saving it. */
+    render(jobId: string, conv: Conversation, options: ExportOptions, onProgress: Report, chat?: ChatSummary): Promise<PortOut> {
+      const result = answer(onProgress);
+      // Images travel separately, in chunks, so no single message gets too large.
+      const assets = Object.fromEntries(Object.entries(conv.assets).map(([id, a]) => [id, { ...a, data: undefined }]));
+      send({ kind: 'begin', jobId, options, conversation: { ...conv, assets }, chat });
+      for (const a of Object.values(conv.assets)) {
+        if (!a.data?.length) continue;
+        for (const chunk of base64Chunks(a.data)) send({ kind: 'asset', id: a.id, mimeType: a.mimeType, ...chunk });
+      }
+      send({ kind: 'end' });
+      return result;
+    },
+    /** Saves everything kept so far as one ZIP. */
+    finish(site: string, skipped: Skipped[], onProgress: Report): Promise<PortOut> {
+      const result = answer(onProgress);
+      send({ kind: 'finish', site, skipped });
+      return result;
+    },
+    close: () => port.disconnect(),
+  };
 }
 
 function saveFromPage(bytes: Uint8Array, mimeType: string, filename: string) {
@@ -198,13 +268,14 @@ class Toast {
   private badge: HTMLElement;
   private hideTimer?: number;
 
-  static show(): Toast {
+  /** With `onStop`, the card has a Stop button while the job runs. */
+  static show(onStop?: () => void): Toast {
     Toast.current?.host.remove();
-    Toast.current = new Toast();
+    Toast.current = new Toast(onStop);
     return Toast.current;
   }
 
-  private constructor() {
+  private constructor(onStop?: () => void) {
     this.host = document.createElement('chat2pdf-toast');
     const root = this.host.attachShadow({ mode: 'closed' });
     root.innerHTML = `
@@ -241,6 +312,11 @@ class Toast {
           background: rgba(120, 120, 128, 0.16); transition: opacity 0.2s; }
         .card:hover .x, .x:focus-visible { opacity: 0.75; }
         .x:hover { opacity: 1; }
+        .stop { all: unset; display: none; margin-left: auto; color: #0071e3; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+        .card.batch[data-state="running"] .stop { display: block; }
+        .card.batch[data-state="running"] .x { margin-left: 0; }
+        .stop:disabled { color: inherit; opacity: 0.5; cursor: default; }
+        .stop:focus-visible, .x:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; border-radius: 6px; }
         .msg { color: #6e6e73; overflow-wrap: anywhere; margin-top: 1px; }
         .card[data-state="error"] .msg { color: #ff3b30; }
         .track { grid-column: 2; height: 3px; border-radius: 2px; background: rgba(120, 120, 128, 0.2); margin-top: 8px; overflow: hidden; }
@@ -256,7 +332,7 @@ class Toast {
             <rect x="44" y="72" width="30" height="7" rx="3.5" fill="#86d9bc"/><rect x="44" y="86" width="36" height="7" rx="3.5" fill="#86d9bc"/></svg>
           <span class="badge"></span>
         </div>
-        <div><div class="top">Chat2PDF<button class="x" aria-label="Close">×</button></div><div class="msg"></div></div>
+        <div><div class="top">Chat2PDF<button class="stop">Stop</button><button class="x" aria-label="Close">×</button></div><div class="msg"></div></div>
         <div class="track"><div class="bar"></div></div>
       </div>`;
     this.msg = root.querySelector('.msg')!;
@@ -264,6 +340,15 @@ class Toast {
     this.card = root.querySelector('.card')!;
     this.badge = root.querySelector('.badge')!;
     root.querySelector('.x')!.addEventListener('click', () => this.dismiss());
+    if (onStop) {
+      this.card.classList.add('batch');
+      const stop = root.querySelector<HTMLButtonElement>('.stop')!;
+      stop.addEventListener('click', () => {
+        stop.disabled = true;
+        stop.textContent = 'Stopping…';
+        onStop();
+      });
+    }
     document.documentElement.append(this.host);
   }
 

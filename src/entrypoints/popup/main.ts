@@ -3,7 +3,7 @@ import { siteIcon, svgDataUrl } from '@/brand';
 import type { RuntimeMessage } from '@/messaging';
 import { FONTS, normaliseReading, PROFILES, TINTS, wordAnchorRuns, type Profile, type ReadingOptions } from '@/model/reading';
 import { FORMATS, storedOptions } from '@/model/stored-options';
-import { SOURCES, type ExportOptions, type Format } from '@/model/types';
+import { type ChatSummary, SOURCES, type ExportOptions, type Format } from '@/model/types';
 
 const form = document.querySelector<HTMLFormElement>('#form')!;
 const button = document.querySelector<HTMLButtonElement>('#export')!;
@@ -18,6 +18,12 @@ const previewBody = preview.querySelector<HTMLElement>('.body')!;
 const picker = document.querySelector<HTMLElement>('#picker')!;
 const pickerList = document.querySelector<HTMLUListElement>('#picker-list')!;
 const pickerCount = document.querySelector<HTMLElement>('#picker-count')!;
+const scope = document.querySelector<HTMLFieldSetElement>('#scope')!;
+const chats = document.querySelector<HTMLElement>('#chats')!;
+const chatsList = document.querySelector<HTMLUListElement>('#chats-list')!;
+const chatsCount = document.querySelector<HTMLElement>('#chats-count')!;
+const chatsSearch = document.querySelector<HTMLInputElement>('#chats-search')!;
+const chatsMore = document.querySelector<HTMLButtonElement>('#chats-more')!;
 
 let tabId: number | undefined;
 let jobId: string | undefined;
@@ -162,19 +168,33 @@ function applyFormat(format: Format) {
 
 /** Persisted options: everything but the per-chat message choice. */
 const storable = (o: ExportOptions): ExportOptions => ({ ...o, messageIds: undefined });
-const exportLabel = () => `Export ${FORMAT_NAMES[readForm().format]}`;
+const exportLabel = () =>
+  many() ? `Export ${selected.size || ''} Chat${selected.size === 1 ? '' : 's'}`.replace('  ', ' ') : `Export ${FORMAT_NAMES[readForm().format]}`;
 
 function showStatus(message: string, fraction?: number, state: 'running' | 'done' | 'error' = 'running') {
   status.hidden = false;
   status.dataset.state = state;
   statusMsg.textContent = message;
   if (fraction !== undefined) bar.style.width = `${Math.round(Math.min(1, fraction) * 100)}%`;
-  button.disabled = state === 'running';
+  // A batch can be stopped; what is finished by then is saved.
+  const stoppable = state === 'running' && batchRunning;
+  if (state !== 'running') batchRunning = false;
+  button.classList.toggle('stop', stoppable);
+  if (stoppable) {
+    if (button.textContent !== 'Stopping…') {
+      button.disabled = false;
+      button.textContent = 'Stop and Save';
+    }
+    return;
+  }
+  button.disabled = state === 'running' || (many() && !canExportMany());
   button.textContent = state === 'running' ? 'Exporting…' : exportLabel();
 }
 
 /** Makes sure our content script is in the tab (it isn't in tabs opened before install). */
-async function ping(id: number): Promise<{ conversation: boolean; busy: boolean; experimental?: boolean } | undefined> {
+async function ping(
+  id: number,
+): Promise<{ conversation: boolean; list?: boolean; busy: boolean; job?: string; batch?: boolean; experimental?: boolean } | undefined> {
   const send = () => browser.tabs.sendMessage(id, { type: 'c2p:ping' } satisfies RuntimeMessage);
   try {
     return await send();
@@ -221,11 +241,12 @@ async function init() {
   const state = await ping(tabId);
   if (!state) {
     chatLabel.textContent = `Reload the ${site} tab, then try again.`;
-  } else if (!state.conversation) {
+  } else if (!state.conversation && !state.list) {
     chatLabel.textContent = `Open a ${site} conversation (not the home page).`;
   } else {
     const title = (tab.title ?? '').replace(/\s*[-|]\s*(ChatGPT|Claude|Gemini|Perplexity|Grok|DeepSeek)$/i, '').trim();
-    chatLabel.textContent = title || `${site} conversation`;
+    chatLabel.textContent = state.conversation ? title || `${site} conversation` : 'Pick chats below, or open one to export it.';
+    scope.hidden = !state.list;
     chatLabel.title = chatLabel.textContent;
     const dark = matchMedia('(prefers-color-scheme: dark)').matches;
     const logo = Object.assign(document.createElement('img'), {
@@ -237,7 +258,20 @@ async function init() {
     siteLabel.replaceChildren(logo, state.experimental ? `${site} · experimental` : site);
     siteLabel.title = state.experimental ? `${site} is read from the page, so a site redesign can break it.` : '';
     button.disabled = state.busy;
-    if (state.busy) showStatus('An export is already running in this tab.');
+    if (!state.conversation) {
+      // On the site's home page there is no open chat, but the history can still be exported.
+      for (const r of scope.querySelectorAll<HTMLInputElement>('input')) {
+        r.checked = r.value === 'many';
+        r.disabled = r.value === 'this';
+      }
+      setScope();
+    }
+    if (state.busy) {
+      // Reopened while an export runs: follow it, and let a batch be stopped.
+      jobId = state.job;
+      batchRunning = !!state.batch;
+      showStatus(batchRunning ? 'Exporting several chats…' : 'An export is already running in this tab.');
+    }
   }
 }
 
@@ -258,11 +292,127 @@ form.addEventListener('change', async (e) => {
     else button.disabled = !tabId || (!status.hidden && status.dataset.state === 'running');
   }
   if (target.closest('#picker')) updatePickerCount();
+  if (target.name === 'scope') setScope();
+  if (target.closest('#chats-list')) {
+    if ((target as HTMLInputElement).checked) selected.add(target.value);
+    else selected.delete(target.value);
+    updateChatCount();
+  }
   const options = readForm();
   updateReadingUi(options.reading);
   applyFormat(options.format);
   if (!button.disabled || status.hidden) button.textContent = exportLabel();
   await browser.storage.local.set({ options: storable(options) });
+});
+
+// ---------- several chats ----------
+
+/** A batch stays in memory until the ZIP is written, so keep it to a sensible size. */
+const MAX_CHATS = 100;
+
+const known = new Map<string, ChatSummary>();
+const selected = new Set<string>();
+let nextPage: string | undefined;
+let chatsLoaded = false;
+let batchRunning = false;
+
+const many = () => document.body.dataset.scope === 'many';
+const canExportMany = () => selected.size > 0 && selected.size <= MAX_CHATS;
+
+function setScope() {
+  const value = (form.elements.namedItem('scope') as RadioNodeList).value;
+  document.body.dataset.scope = value;
+  chats.hidden = value !== 'many';
+  if (value === 'many') {
+    if (!chatsLoaded) loadChats();
+    updateChatCount();
+  } else {
+    button.disabled = !tabId;
+    button.textContent = exportLabel();
+  }
+}
+
+async function loadChats() {
+  if (!tabId) return;
+  const note = (text: string) => Object.assign(document.createElement('li'), { className: 'empty', textContent: text });
+  if (!chatsLoaded) chatsList.replaceChildren(note('Reading your chats…'));
+  chatsMore.disabled = true;
+  try {
+    const res = await browser.tabs.sendMessage(tabId, { type: 'c2p:list', cursor: nextPage } satisfies RuntimeMessage);
+    if (!res?.ok) throw new Error(res?.error ?? 'The page did not respond. Reload it and try again.');
+    if (!chatsLoaded) chatsList.replaceChildren();
+    chatsLoaded = true;
+    // A site that ignores the page number would repeat itself; stop when nothing is new.
+    const fresh = (res.chats as ChatSummary[]).filter((c) => !known.has(c.id));
+    for (const c of fresh) known.set(c.id, c);
+    nextPage = fresh.length ? res.next : undefined;
+    chatsList.append(...fresh.map(chatRow));
+    if (!known.size) chatsList.replaceChildren(note('No chats found.'));
+    filterChats();
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    if (chatsLoaded) showStatus(message, undefined, 'error');
+    else chatsList.replaceChildren(note(message));
+  }
+  chatsMore.disabled = false;
+  chatsMore.hidden = !nextPage;
+  updateChatCount();
+}
+
+function chatRow(c: ChatSummary): HTMLLIElement {
+  const li = document.createElement('li');
+  li.dataset.title = c.title.toLocaleLowerCase();
+  const label = document.createElement('label');
+  const when = c.updated ? new Date(c.updated) : undefined;
+  label.append(
+    Object.assign(document.createElement('input'), { type: 'checkbox', value: c.id }),
+    Object.assign(document.createElement('span'), { className: 'text', textContent: c.title, title: c.title }),
+    Object.assign(document.createElement('span'), {
+      className: 'when',
+      textContent: when
+        ? when.toLocaleDateString(undefined, {
+            day: 'numeric',
+            month: 'short',
+            ...(when.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+          })
+        : '',
+    }),
+  );
+  li.append(label);
+  return li;
+}
+
+function filterChats() {
+  const words = chatsSearch.value.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  for (const li of chatsList.querySelectorAll<HTMLLIElement>('li[data-title]')) li.hidden = !words.every((w) => li.dataset.title!.includes(w));
+}
+
+function updateChatCount() {
+  chatsCount.textContent =
+    selected.size > MAX_CHATS
+      ? `${selected.size} selected; at most ${MAX_CHATS} at a time`
+      : known.size
+        ? `${selected.size} of ${known.size}${nextPage ? '+' : ''} selected`
+        : '';
+  if (!many() || (!status.hidden && status.dataset.state === 'running')) return;
+  button.disabled = !canExportMany();
+  button.textContent = exportLabel();
+}
+
+chatsSearch.addEventListener('input', filterChats);
+chatsMore.addEventListener('click', loadChats);
+// Enter in the search field must not start the export.
+chatsSearch.addEventListener('keydown', (e) => e.key === 'Enter' && e.preventDefault());
+chats.addEventListener('click', (e) => {
+  const action = (e.target as HTMLElement).closest<HTMLElement>('[data-chats]')?.dataset.chats;
+  if (!action) return;
+  // "Select all" means the chats shown, so a search can be selected in one go.
+  for (const box of chatsList.querySelectorAll<HTMLInputElement>(action === 'all' ? 'li:not([hidden]) input' : 'input')) {
+    box.checked = action === 'all';
+    if (box.checked) selected.add(box.value);
+    else selected.delete(box.value);
+  }
+  updateChatCount();
 });
 
 // ---------- message picker ----------
@@ -320,11 +470,22 @@ form.addEventListener('input', (e) => {
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!tabId) return;
+  if (batchRunning) {
+    button.disabled = true;
+    button.textContent = 'Stopping…';
+    await browser.tabs.sendMessage(tabId, { type: 'c2p:stop' } satisfies RuntimeMessage).catch(() => {});
+    return;
+  }
   const options = readForm();
   await browser.storage.local.set({ options: storable(options) });
+  batchRunning = many();
   showStatus('Starting…', 0.02);
   try {
-    const res = await browser.tabs.sendMessage(tabId, { type: 'c2p:start', options } satisfies RuntimeMessage);
+    const request: RuntimeMessage = many()
+      ? // In list order (most recent first), whatever order they were ticked in.
+        { type: 'c2p:start-batch', options, chats: [...known.values()].filter((c) => selected.has(c.id)) }
+      : { type: 'c2p:start', options };
+    const res = await browser.tabs.sendMessage(tabId, request);
     if (!res?.ok) throw new Error(res?.error ?? 'The page did not respond. Reload it and try again.');
     jobId = res.jobId;
   } catch (err) {

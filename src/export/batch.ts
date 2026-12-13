@@ -1,0 +1,68 @@
+import { strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { fileNameFor } from '../model/filter';
+import type { ChatSummary } from '../model/types';
+
+/** One finished chat of a batch export. */
+export interface BatchItem {
+  chat: ChatSummary;
+  filename: string;
+  bytes: Uint8Array;
+  notes: string[];
+}
+
+export interface Skipped {
+  chat: ChatSummary;
+  reason: string;
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const day = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toISOString().slice(0, 10) : '');
+
+/** "2026-12-10 Title.pdf", so files sort by date; repeated names get a number. */
+function pathFor(item: BatchItem, taken: Set<string>): string {
+  const dot = item.filename.lastIndexOf('.');
+  const [base, ext] = [item.filename.slice(0, dot), item.filename.slice(dot)];
+  const dated = [day(item.chat.updated), base].filter(Boolean).join(' ');
+  let name = dated + ext;
+  // Case-insensitive, as Windows and macOS file systems are.
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${dated} (${n})${ext}`;
+  taken.add(name.toLowerCase());
+  return name;
+}
+
+/** One ZIP with every chat and an index page that links to them. */
+export function zipBatch(items: BatchItem[], skipped: Skipped[], site: string, now = new Date()): { bytes: Uint8Array; filename: string } {
+  const files: Zippable = {};
+  const taken = new Set(['index.html']);
+  const rows = items.map((item) => {
+    const path = pathFor(item, taken);
+    let href = path;
+    if (item.filename.endsWith('.zip')) {
+      // Markdown with images is a ZIP of its own; unpack it into a folder instead of nesting archives.
+      const folder = path.slice(0, -4);
+      const inner = unzipSync(item.bytes);
+      for (const [name, data] of Object.entries(inner)) files[`${folder}/${name}`] = data;
+      href = `${folder}/${Object.keys(inner).find((n) => n.endsWith('.md')) ?? ''}`;
+    } else {
+      // PDF and Word files are compressed already.
+      files[path] = /\.(pdf|docx)$/.test(path) ? [item.bytes, { level: 0 }] : item.bytes;
+    }
+    const link = href.split('/').map(encodeURIComponent).join('/');
+    return `<li><a href="${esc(link)}">${esc(item.chat.title)}</a><span>${esc([day(item.chat.updated), ...item.notes].filter(Boolean).join(' · '))}</span></li>`;
+  });
+  const missed = skipped.map((s) => `<li><a href="${esc(s.chat.url)}">${esc(s.chat.title)}</a><span>${esc(s.reason)}</span></li>`);
+  const count = `${items.length} chat${items.length === 1 ? '' : 's'}`;
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  files['index.html'] = strToU8(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site)} chats</title>
+<style>:root{color-scheme:light dark;--fg:#1d1d1f;--muted:#6e6e73;--line:#e3e3e6;--link:#0066cc;--bg:#fff}
+@media(prefers-color-scheme:dark){:root{--fg:#f5f5f7;--muted:#98989d;--line:#2c2c2e;--link:#2997ff;--bg:#000}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:64px 24px}h1{font-size:36px;letter-spacing:-.03em;line-height:1.1;margin:0}h2{font-size:20px;margin:44px 0 4px}
+p,span{color:var(--muted)}ul{list-style:none;padding:0;margin:24px 0 0}li{display:grid;gap:2px;padding:14px 0;border-top:1px solid var(--line)}
+a{color:var(--link);text-decoration:none;font-weight:500;overflow-wrap:anywhere}a:hover{text-decoration:underline}span{font-size:14px}</style></head>
+<body><main><h1>${esc(site)} chats</h1><p>${count}, exported ${date} with Chat2PDF.</p><ul>${rows.join('')}</ul>
+${missed.length ? `<h2>Not exported</h2><p>These links open the originals.</p><ul>${missed.join('')}</ul>` : ''}</main></body></html>
+`);
+  return { bytes: zipSync(files), filename: fileNameFor(`${site} chats ${date} (${count})`, 'zip') };
+}
