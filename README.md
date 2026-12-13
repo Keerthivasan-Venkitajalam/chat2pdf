@@ -15,6 +15,9 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 <td><img alt="Reading comfort: presets for dyslexia, ADHD, low vision and visual stress" src="store/screenshot-4-reading.jpg"></td>
 <td><img alt="Private by design: your chats never leave your device" src="store/screenshot-5-private.jpg"></td>
 </tr>
+<tr>
+<td colspan="2"><img alt="Several chats: search your history, tick chats, get one ZIP with an index page" src="store/feature-several-chats.jpg"></td>
+</tr>
 </table>
 
 <sub>Every image is real output: pages of exported PDFs and Word files and the built popup, composed by <code>scripts/store-assets.mjs</code>. Listing copy, permission justifications and privacy answers for the browser stores are in <a href="store/README.md">store/README.md</a>.</sub>
@@ -115,6 +118,13 @@ Store packages: `npm run zip` (Chrome Web Store) and `npx wxt zip -b firefox` (A
 
 Open a conversation, click the Chat2PDF icon, choose a format, press **Export**. To export part of a chat, set **Messages** to *Choose…* and tick the messages you want. A progress card appears on the page; the file lands in your Downloads folder.
 
+**Several chats at once (ChatGPT and Claude).** Switch the popup to *Several chats*, also from the site's home page. Search your history, tick up to 100 chats and export them in any format as one ZIP, with dated file names and an index page that links to every chat.
+- A chat that can't be read is skipped, and the index says why.
+- If the site asks to slow down, the export waits and tries again.
+- *Stop* saves what is finished so far.
+
+Chats inside ChatGPT projects are not in the list ChatGPT returns; open those one at a time.
+
 Or press **Alt+Shift+P** on a conversation: it exports straight away with the settings you last used in the popup. You can change the keys in the browser's extension-shortcut settings (`chrome://extensions/shortcuts`; in Firefox, `about:addons` → gear icon → Manage Extension Shortcuts).
 
 ## Privacy
@@ -153,7 +163,7 @@ popup ──start──▶ content script on the chat site
 
 ```bash
 npm run dev            # WXT dev mode
-npm test               # 115 unit, rendering, Word, web page and reading-comfort tests; writes samples into out/
+npm test               # 124 unit, rendering, Word, web page and reading-comfort tests; writes samples into out/
 npm run typecheck
 npm run lint           # Biome (lint and formatting); npm run format fixes
 npm run test:coverage  # with coverage gates (browser-only entry points are covered by the end-to-end suites)
@@ -166,10 +176,10 @@ npm run e2e:firefox            # Firefox build in Playwright's Firefox (installe
 
 ## What has been verified
 
-- **Unit and rendering tests (115):** adapters for all six sites against fixtures (including branch selection, citation markers, control messages and API errors for Grok and DeepSeek); web page structure, MathML, embedded images and that hostile chat content (scripts, `onerror`, `javascript:` links) is neutralised; JSON and text; Mermaid source discovery, SVG sizing and diagram embedding in PDF and Word; contents page; message selection; document-language detection; PDF rendering (light, dark, serif/Letter, hostile input, corrupt images, a 240-message chat, Tamil and Chinese fonts fetched live); every reading-comfort preset plus OpenDyslexic and dark high-contrast, each checked to compile without font warnings and to embed the right font; Markdown/ZIP; and Word output.
+- **Unit and rendering tests (124):** adapters for all six sites against fixtures (including branch selection, citation markers, control messages and API errors for Grok and DeepSeek); web page structure, MathML, embedded images and that hostile chat content (scripts, `onerror`, `javascript:` links) is neutralised; JSON and text; Mermaid source discovery, SVG sizing and diagram embedding in PDF and Word; contents page; message selection; document-language detection; PDF rendering (light, dark, serif/Letter, hostile input, corrupt images, a 240-message chat, Tamil and Chinese fonts fetched live); every reading-comfort preset plus OpenDyslexic and dark high-contrast, each checked to compile without font warnings and to embed the right font; Markdown/ZIP; and Word output.
 - **PDF/UA-1 (accessible PDF):** `npm run check:pdfua` writes out the exact Typst project each test hands to the compiler (19 documents: all six sites, diagrams, tables, citations, the hostile-input chat, dark mode, every reading-comfort preset) and compiles it with the native Typst 0.14.2 CLI, the same version as the extension's WebAssembly compiler, in `--pdf-standard ua-1` mode, which refuses documents with missing alternative text, skipped heading levels, untagged decoration or text a font cannot show. All 19 pass with no errors or warnings; CI runs the check on every push. The first run found the gaps fixed in 0.3.0: formulas and logos without alternative text, and headings that jumped from a message (level 1) straight to level 3. The extension's own PDFs are tagged the same way but do not carry the PDF/UA identifier, because the WebAssembly API has no switch for it.
 - **Word files are checked independently:** pandoc reads every equation back as the right TeX (e.g. `\frac{e^{z_i - \max_k z_k}}{\sum_{j=1}^{n} …}`, `\boxed{…}`), python-docx opens the file and finds the tables and images, the dyslexia-friendly file embeds Lexend and has the cream page, and emphasis reads back as bold.
-- **Chrome end to end (83 checks):** the built extension, loaded in Chromium, exports a ChatGPT chat to PDF, Word and Markdown and a Claude chat to PDF and Word from mock sites that serve the conversation APIs, sessions and images; the popup's dyslexia preset fills in every setting, the preview uses the real font, changing a setting switches to Custom, and the exported PDF and Word files use Lexend. It also exports a ChatGPT chat as a web page, text and JSON; uses the message picker to export 2 chosen messages; exports a Grok chat (with a Mermaid diagram drawn by the real Mermaid in the browser) to a web page, PDF with contents page and Word; and a DeepSeek chat to Markdown and PDF. A full PDF export, including the first WebAssembly load and font downloads, takes about 5 seconds.
+- **Chrome end to end (95 checks):** the built extension, loaded in Chromium, exports a ChatGPT chat to PDF, Word and Markdown and a Claude chat to PDF and Word from mock sites that serve the conversation APIs, sessions and images; the popup's dyslexia preset fills in every setting, the preview uses the real font, changing a setting switches to Custom, and the exported PDF and Word files use Lexend. It also exports a ChatGPT chat as a web page, text and JSON; uses the message picker to export 2 chosen messages; exports a Grok chat (with a Mermaid diagram drawn by the real Mermaid in the browser) to a web page, PDF with contents page and Word; and a DeepSeek chat to Markdown and PDF. It picks several chats from a paged, searchable history and checks the ZIP: complete PDFs, dated names, an index naming the deleted chat it had to skip, a rate limit waited out, and Stop saving what was done. A full PDF export, including the first WebAssembly load and font downloads, takes about 5 seconds.
 - **Firefox end to end:** the Firefox build, installed as a temporary add-on in Playwright's Firefox, captures a chat, downloads its images, typesets the PDF in the background page and saves it, then exports a Grok chat as a web page with its Mermaid diagram drawn in the background page. This run found two Firefox-only bugs, both fixed: Firefox content scripts don't resolve relative URLs in `fetch` (every export would have failed), and data fetched in the page's context can't be sliced by the extension (`pageFetch` now copies it). Playwright's Firefox can't open extension pages, so this test starts the export through a hook compiled only into `--mode e2e` builds; release builds don't contain it.
 - **Firefox package:** Mozilla's `web-ext lint` reports 0 errors. Its 22 warnings are in third-party code: feature-detection and `innerHTML` use in bundled libraries and in Mermaid's unmodified files (Mermaid sanitises with DOMPurify; `Function` fallbacks are never reached and would be blocked by the extension's CSP). Mermaid ships as its own prebuilt files rather than bundled, so every file stays under the 5 MB the validator can parse and reviewers can match them to the published package.
 
