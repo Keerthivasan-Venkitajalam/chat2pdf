@@ -271,6 +271,26 @@ try {
   await popup.selectOption('select[name="profile"]', 'standard');
   await popup.setViewportSize({ width: 360, height: 600 });
 
+  // ---- keyboard shortcut: the same handler, called directly (tests can't press extension shortcuts) ----
+  const command = await sw.evaluate(async () => (await chrome.commands.getAll()).find((c) => c.name === 'export-chat'));
+  check(!!command, `keyboard shortcut is registered (${command?.shortcut || 'no key assigned in this profile'})`);
+  const saved = await sw.evaluate(async () => (await chrome.storage.local.get('options')).options?.format);
+  const pressedAt = Date.now();
+  const started = await sw.evaluate((id) => self.c2pExportTab(id), tabId);
+  check(started?.ok === true, `shortcut starts an export without the popup (${started?.error ?? started?.jobId})`);
+  const shortcutFile = started?.ok ? await downloadedFile(pressedAt) : undefined;
+  check(
+    saved === 'docx' && !!shortcutFile && readFileSync(shortcutFile).subarray(0, 2).toString() === 'PK',
+    `shortcut exports with the saved settings (${saved})`,
+  );
+  const elsewhere = await sw.evaluate(async () => {
+    const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
+    const res = await self.c2pExportTab(tab.id);
+    await chrome.tabs.remove(tab.id);
+    return res;
+  });
+  check(elsewhere.ok === false, `shortcut does nothing on other pages (${elsewhere.error})`);
+
   check(seen.conversation >= 5 && seen.files >= 10, `mock ChatGPT API was used (conversation ×${seen.conversation}, files ×${seen.files})`);
 
   // ---- Claude ----

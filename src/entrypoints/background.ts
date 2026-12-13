@@ -1,5 +1,6 @@
 import type { RuntimeMessage } from '@/messaging';
 import { toBase64 } from '@/messaging';
+import { storedOptions } from '@/model/stored-options';
 
 // Chrome and Edge run the export engine in an offscreen document. Firefox and
 // Safari have no offscreen API, but their background page has a DOM, so the
@@ -26,7 +27,37 @@ async function ensureOffscreen(): Promise<void> {
   await creating;
 }
 
+/**
+ * Exports the chat in a tab with the settings last used in the popup. This is what the
+ * keyboard shortcut does; the popup is not needed.
+ */
+async function exportTab(tabId: number): Promise<{ ok: boolean; error?: string; jobId?: string }> {
+  const ping = () => browser.tabs.sendMessage(tabId, { type: 'c2p:ping' } satisfies RuntimeMessage) as Promise<{ conversation?: boolean } | undefined>;
+  let state = await ping().catch(() => undefined);
+  if (!state) {
+    // Tabs opened before the extension was installed don't have the exporter yet.
+    try {
+      await browser.scripting.executeScript({ target: { tabId }, files: ['/content-scripts/content.js'] });
+      state = await ping();
+    } catch {
+      return { ok: false, error: 'This tab is not a supported chat site.' };
+    }
+  }
+  if (!state?.conversation) return { ok: false, error: 'Open a conversation first.' };
+  const { options } = await browser.storage.local.get('options');
+  return browser.tabs.sendMessage(tabId, { type: 'c2p:start', options: storedOptions(options) } satisfies RuntimeMessage);
+}
+
 export default defineBackground(() => {
+  browser.commands?.onCommand.addListener(async (command, tab) => {
+    if (command !== 'export-chat') return;
+    const id = tab?.id ?? (await browser.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+    if (id !== undefined) await exportTab(id);
+  });
+  // For the end-to-end test, which can't press extension shortcuts. The service
+  // worker's global scope is private to the extension.
+  (globalThis as Record<string, unknown>).c2pExportTab = exportTab;
+
   if (!USES_OFFSCREEN) {
     import('@/engine/host').then(({ startEngineHost, saveWithDownloadsApi }) =>
       startEngineHost((bytes, mimeType, filename) => saveWithDownloadsApi(bytes, mimeType, filename, false)),
