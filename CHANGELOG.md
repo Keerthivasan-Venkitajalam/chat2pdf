@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Keyboard shortcut (Alt+Shift+P, changeable in the browser's shortcut settings) that exports the open conversation with the last-used settings, without the popup. Needs no new permission. The popup shows the assigned keys.
 - Store listing kit in `store/`: five 1280×800 screenshots, the small and marquee promo tiles, listing copy, single-purpose statement, permission justifications, privacy-practice answers and reviewer test steps.
 - `scripts/store-assets.mjs` renders those images from real output: exported PDF pages, a Word file rendered by LibreOffice, and the built popup driven against a mock chat site.
 - README hero and gallery from the same images.
