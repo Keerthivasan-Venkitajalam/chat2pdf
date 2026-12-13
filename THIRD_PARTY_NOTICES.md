@@ -1,6 +1,6 @@
 # Third-party notices
 
-Chat2PDF bundles the following third-party works. Their licences apply to those files.
+Chat2PDF bundles the following third-party works. Their licences apply to those files. The full texts ship with every build as `licenses.txt` (made by `scripts/licenses.mjs`).
 
 | Component | Where | Licence |
 |---|---|---|
