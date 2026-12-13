@@ -11,6 +11,7 @@ import { join, relative, resolve } from 'node:path';
 import { zipSync } from 'fflate';
 import { firefox } from 'playwright';
 import { makePng } from './png.mjs';
+import { chatgptExport, claudeExport } from './sample-export.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 // `wxt build --mode e2e` writes to its own folder; it contains the test hook.
@@ -188,7 +189,7 @@ try {
   check(pdf.subarray(0, 5).toString() === '%PDF-', `downloaded file is a PDF (${pdf.length} bytes)`);
   if (pdf.length) copyFileSync(join(downloads, file), join(OUT, 'e2e-firefox.pdf'));
   check(served >= 1 && images >= 2, `mock API was used (conversation ×${served}, images ×${images})`);
-  check(!/could not be (downloaded|decoded)/.test(last?.message ?? ''), 'images were downloaded and embedded in Firefox');
+  check(!/could not be (loaded|decoded)/.test(last?.message ?? ''), 'images were downloaded and embedded in Firefox');
 
   // Web page with a Mermaid diagram drawn in the background page.
   await page.goto(`https://grok.com/c/${GROK_ID}`);
@@ -209,6 +210,48 @@ try {
   const svg = /<figure class="diagram"><img src="data:image\/svg\+xml;base64,([^"]+)"/.exec(html);
   check(!!svg && Buffer.from(svg[1], 'base64').toString('utf8').includes('Predict'), 'Mermaid diagram drawn in Firefox');
   if (html) writeFileSync(join(OUT, 'e2e-firefox-grok.html'), html);
+
+  // The data export page. Playwright cannot open moz-extension:// pages in Firefox, so the built page
+  // is served from a test address, with the two extension calls it makes filled in.
+  const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', png: 'image/png', wasm: 'application/wasm' };
+  await ctx.route('https://chat2pdf.test/**', (route) => {
+    const name = decodeURIComponent(new URL(route.request().url()).pathname).slice(1);
+    if (!files[name]) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ status: 200, contentType: types[name.split('.').pop()] ?? 'application/octet-stream', body: Buffer.from(files[name]) });
+  });
+  const archive = await ctx.newPage();
+  const problems = [];
+  archive.on('pageerror', (e) => problems.push(e.message));
+  await archive.addInitScript(() => {
+    const kept = {};
+    const api = {
+      runtime: { id: 'test', getURL: (path) => new URL(path, location.origin).href },
+      storage: { local: { get: async () => kept, set: async (values) => void Object.assign(kept, values) } },
+    };
+    window.browser = api;
+    window.chrome = api;
+  });
+  await archive.goto('https://chat2pdf.test/archive.html');
+  const asFile = (name, bytes) => ({ name, mimeType: 'application/zip', buffer: Buffer.from(bytes) });
+  await archive.setInputFiles('#file', [asFile('chatgpt.zip', chatgptExport()), asFile('claude.zip', claudeExport())]);
+  await archive.waitForSelector('#list li');
+  check((await archive.textContent('#summary')) === '252 chats', `data exports open in Firefox (${await archive.textContent('#summary')})`);
+  await archive.fill('#search', 'softmax');
+  await archive.waitForTimeout(500);
+  await archive.locator('#list input').first().check();
+  const download = archive.waitForEvent('download', { timeout: 120_000 });
+  await archive.click('#export');
+  const saved = await download;
+  const path = join(OUT, 'e2e-firefox-archive.pdf');
+  await saved.saveAs(path);
+  const made = readFileSync(path);
+  check(
+    made.subarray(0, 5).toString() === '%PDF-' && made.length > 50_000,
+    `a chat from an export becomes a PDF (${saved.suggestedFilename()}, ${made.length} bytes)`,
+  );
+  const status = await archive.textContent('#status p');
+  check(status?.startsWith('Saved') && !status.includes('could not be loaded'), `with the images from the export (${status})`);
+  check(!problems.length, `no errors on the page (${problems.join('; ') || 'none'})`);
 } catch (e) {
   check(false, `Firefox run failed: ${e.message}`);
 } finally {

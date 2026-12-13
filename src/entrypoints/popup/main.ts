@@ -23,6 +23,7 @@ const chats = document.querySelector<HTMLElement>('#chats')!;
 const chatsList = document.querySelector<HTMLUListElement>('#chats-list')!;
 const chatsCount = document.querySelector<HTMLElement>('#chats-count')!;
 const chatsSearch = document.querySelector<HTMLInputElement>('#chats-search')!;
+const archiveLink = document.querySelector<HTMLAnchorElement>('#archive')!;
 const chatsMore = document.querySelector<HTMLButtonElement>('#chats-more')!;
 
 let tabId: number | undefined;
@@ -235,6 +236,7 @@ async function init() {
   const adapter = tab?.url ? adapterFor(tab.url) : undefined;
   if (!tabId || !adapter) {
     chatLabel.textContent = 'Open a ChatGPT, Claude, Gemini, Perplexity, Grok or DeepSeek conversation to export it.';
+    archiveLink.hidden = false;
     return;
   }
   const site = SOURCES[adapter.source].name;
@@ -323,6 +325,7 @@ function setScope() {
   const value = (form.elements.namedItem('scope') as RadioNodeList).value;
   document.body.dataset.scope = value;
   chats.hidden = value !== 'many';
+  archiveLink.hidden = value !== 'many';
   if (value === 'many') {
     if (!chatsLoaded) loadChats();
     updateChatCount();

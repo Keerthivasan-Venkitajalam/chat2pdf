@@ -7,9 +7,10 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { chromium } from 'playwright';
 import { makePng } from './png.mjs';
+import { chatgptExport, claudeExport } from './sample-export.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const EXT = join(ROOT, '.output', 'chrome-mv3');
@@ -528,6 +529,76 @@ try {
     pressed && stopped.state === 'done' && kept.includes('index.html') && kept.length >= 2 && kept.length < 4,
     `Stop saves what is done (${kept.length - 1} of 4 chats)`,
   );
+
+  // ---------- The official data exports, with no ChatGPT or Claude tab involved ----------
+  console.log('\nData exports');
+  check((await popup.getAttribute('#archive', 'href')) === '/archive.html' && (await popup.isVisible('#archive')), 'popup links to the data export page');
+  const sites = { ...seen };
+  const archive = await ctx.newPage();
+  const problems = [];
+  archive.on('pageerror', (e) => problems.push(e.message));
+  await archive.goto(`chrome-extension://${extId}/archive.html`);
+  const asFile = (name, bytes) => ({ name, mimeType: 'application/zip', buffer: Buffer.from(bytes) });
+  await archive.setInputFiles('#file', asFile('holiday.zip', zipSync({ 'a.txt': strToU8('hi') })));
+  await archive.waitForSelector('#problem:not([hidden])');
+  check((await archive.textContent('#problem'))?.includes('There are no chats in this file'), 'a ZIP without chats is explained');
+  await archive.setInputFiles('#file', [asFile('chatgpt.zip', chatgptExport()), asFile('data-batch-0000.zip', claudeExport())]);
+  await archive.waitForSelector('#list li');
+  check((await archive.textContent('#summary')) === '252 chats', `opens two exports at once (${await archive.textContent('#summary')})`);
+  check((await archive.textContent('#about'))?.startsWith('From ChatGPT and Claude, '), `says what they hold (${await archive.textContent('#about')})`);
+  check((await archive.locator('#list input').count()) === 200, 'long lists are drawn a part at a time');
+  await archive.locator('#list li.more').scrollIntoViewIfNeeded();
+  for (let i = 0; i < 40 && (await archive.locator('#list input').count()) < 252; i++) await archive.waitForTimeout(100);
+  check((await archive.locator('#list input').count()) === 252, 'and continue on scrolling');
+  const find = async (words) => {
+    await archive.fill('#search', words);
+    await archive.waitForTimeout(500); // the search waits for a pause in typing
+    return archive.locator('#list li b').allTextContents();
+  };
+  check((await find('PHOTOSYNTHESIS')).join() === 'Older chat 7', 'search reads the messages, not only titles');
+  check((await archive.locator('#list mark').allTextContents()).join() === 'photosynthesis', 'and marks what it found');
+  check((await find('least light')).join() === 'Which plants need the least light?', 'an untitled chat is named by its first question');
+  check((await find('no such words')).length === 0 && (await archive.textContent('#list'))?.includes('No chats match'), 'says when nothing matches');
+  check(await archive.isDisabled('#export'), 'Export is off until a chat is chosen');
+
+  await find('softmax');
+  const reading = ctx.waitForEvent('page');
+  await archive.locator('#list li').first().hover();
+  await archive.locator('.read').first().click();
+  const tab = await reading;
+  await tab.waitForSelector('math');
+  check(tab.url().startsWith('blob:') && (await tab.locator('img').count()) >= 2, 'Read opens a chat as a page, with its equations and images');
+  await tab.close();
+
+  await archive.locator('#list input').first().check();
+  await find('token bucket');
+  await archive.locator('#list input').first().check();
+  await archive.selectOption('select[name="format"]', 'pdf');
+  check((await archive.textContent('#export')) === 'Export 2 chats', 'the choice is kept across searches');
+  let download = archive.waitForEvent('download', { timeout: 120_000 });
+  await archive.click('#export');
+  const both = await download;
+  const bothPath = join(OUT, 'e2e-archive.zip');
+  await both.saveAs(bothPath);
+  const inside = unzipSync(new Uint8Array(readFileSync(bothPath)));
+  const pdfs = Object.keys(inside).filter((n) => n.endsWith('.pdf'));
+  check(/^ChatGPT and Claude chats .+ \(2 chats\)\.zip$/.test(both.suggestedFilename()), `saves one ZIP (${both.suggestedFilename()})`);
+  check(
+    pdfs.length === 2 && pdfs.every((n) => strFromU8(inside[n].subarray(0, 5)) === '%PDF-' && inside[n].length > 50_000),
+    `with both PDFs (${pdfs.join(', ')})`,
+  );
+  check(!strFromU8(inside['index.html']).includes('could not be loaded'), 'and the images that came with the export');
+
+  // One chat is saved as the file itself.
+  await archive.click('#none');
+  await archive.locator('#list input').first().check();
+  await archive.selectOption('select[name="format"]', 'docx');
+  download = archive.waitForEvent('download', { timeout: 120_000 });
+  await archive.click('#export');
+  const one = await download;
+  check(one.suggestedFilename() === 'Token bucket rate limiter.docx', `one chat is saved as itself (${one.suggestedFilename()})`);
+  check(JSON.stringify(seen) === JSON.stringify(sites), 'neither site was contacted');
+  check(!problems.length, `no errors on the page (${problems.join('; ') || 'none'})`);
 } finally {
   await ctx.close();
   rmSync(tmp, { recursive: true, force: true });
