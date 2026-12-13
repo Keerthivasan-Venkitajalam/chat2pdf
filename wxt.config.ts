@@ -78,6 +78,9 @@ export default defineConfig({
       // The PDF engine is a WebAssembly build of the Typst compiler.
       content_security_policy: manifestVersion === 3 ? { extension_pages: csp } : (csp as any),
       action: { default_title: 'Export this chat' },
+      commands: {
+        'export-chat': { suggested_key: { default: 'Alt+Shift+P' }, description: 'Export this chat with your last settings' },
+      },
       icons: { 16: 'icon/16.png', 32: 'icon/32.png', 48: 'icon/48.png', 128: 'icon/128.png' },
       ...(browser === 'firefox'
         ? {

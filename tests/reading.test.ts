@@ -6,6 +6,7 @@ import { renderPdf } from '../src/engine/pdf';
 import { emitTypst, newHealState } from '../src/export/typst/emit';
 import { filterConversation } from '../src/model/filter';
 import { normaliseReading, PROFILES, wordAnchorRuns } from '../src/model/reading';
+import { storedOptions } from '../src/model/stored-options';
 import { DEFAULT_OPTIONS, type ExportOptions } from '../src/model/types';
 import { fixture, makePng, nodeCompiler, ROOT } from './helpers';
 
@@ -53,6 +54,20 @@ describe('reading settings', () => {
     expect(cfg).toContain('page-fill: rgb("#fbf5e6")');
     expect(cfg).toContain('bold-emph: true');
     expect(cfg).toMatch(/tracking: 0\.04em/);
+  });
+});
+
+describe('saved settings (popup and keyboard shortcut)', () => {
+  it('fills in defaults for anything missing', () => {
+    expect(storedOptions(undefined)).toEqual({ ...DEFAULT_OPTIONS, messageIds: undefined, reading: storedOptions({}).reading });
+    expect(storedOptions({ format: 'docx', paper: 'us-letter' })).toMatchObject({ format: 'docx', paper: 'us-letter', theme: DEFAULT_OPTIONS.theme });
+  });
+
+  it('ignores formats it does not know and never carries over a message selection', () => {
+    const o = storedOptions({ format: 'epub', messageIds: ['a', 'b'], reading: { size: 99, font: 'nope' } });
+    expect(o.format).toBe(DEFAULT_OPTIONS.format);
+    expect(o.messageIds).toBeUndefined();
+    expect(o.reading.size).toBeLessThanOrEqual(2);
   });
 });
 

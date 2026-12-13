@@ -2,7 +2,8 @@ import { adapterFor } from '@/adapters';
 import { siteIcon, svgDataUrl } from '@/brand';
 import type { RuntimeMessage } from '@/messaging';
 import { FONTS, normaliseReading, PROFILES, TINTS, wordAnchorRuns, type Profile, type ReadingOptions } from '@/model/reading';
-import { DEFAULT_OPTIONS, SOURCES, type ExportOptions, type Format } from '@/model/types';
+import { FORMATS, storedOptions } from '@/model/stored-options';
+import { SOURCES, type ExportOptions, type Format } from '@/model/types';
 
 const form = document.querySelector<HTMLFormElement>('#form')!;
 const button = document.querySelector<HTMLButtonElement>('#export')!;
@@ -23,9 +24,7 @@ let jobId: string | undefined;
 
 async function loadOptions(): Promise<ExportOptions> {
   const { options } = await browser.storage.local.get('options');
-  const stored = (options ?? {}) as Partial<ExportOptions>;
-  const format = FORMATS.includes(stored.format as Format) ? stored.format! : DEFAULT_OPTIONS.format;
-  return { ...DEFAULT_OPTIONS, ...stored, format, messageIds: undefined, reading: normaliseReading(stored.reading) };
+  return storedOptions(options);
 }
 
 function readForm(): ExportOptions {
@@ -153,7 +152,6 @@ function writeForm(o: ExportOptions) {
   button.textContent = exportLabel();
 }
 
-const FORMATS: Format[] = ['pdf', 'docx', 'html', 'markdown', 'json', 'txt'];
 const FORMAT_NAMES: Record<Format, string> = { pdf: 'PDF', docx: 'Word', html: 'Web Page', markdown: 'Markdown', json: 'JSON', txt: 'Text' };
 
 /** Shows only the options that apply to the chosen format. */
@@ -190,7 +188,18 @@ async function ping(id: number): Promise<{ conversation: boolean; busy: boolean;
   }
 }
 
+/** Shows the keyboard shortcut, if one is assigned (users can change it in the browser's shortcut settings). */
+async function showShortcut() {
+  const command = (await browser.commands?.getAll?.())?.find((c) => c.name === 'export-chat');
+  if (!command?.shortcut) return;
+  const footer = document.querySelector('footer')!;
+  const kbd = document.createElement('kbd');
+  kbd.textContent = command.shortcut;
+  footer.append(document.createElement('br'), kbd, ' exports with these settings, from the page.');
+}
+
 async function init() {
+  showShortcut().catch(() => {});
   writeForm(await loadOptions());
 
   // ?tab=<id> or ?tabUrl=<match pattern> let automated tests drive the popup as a normal page.
