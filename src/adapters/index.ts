@@ -16,7 +16,6 @@ export function adapterFor(url: string | URL): SiteAdapter | undefined {
 /** Content-script match patterns for every supported site. */
 export const MATCHES = [
   'https://chatgpt.com/*',
-  'https://chat.openai.com/*',
   'https://claude.ai/*',
   'https://gemini.google.com/*',
   'https://www.perplexity.ai/*',

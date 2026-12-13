@@ -1,6 +1,7 @@
 import { adapterFor, MATCHES } from '@/adapters';
 import { base64Chunks, concatBytes, EXPORT_PORT, fromBase64, type PortIn, type PortOut, type RuntimeMessage } from '@/messaging';
 import { runBatch } from '@/batch';
+import { CONSENT_NEEDED, hasConsent } from '@/consent';
 import type { Skipped } from '@/export/batch';
 import { messagePreview } from '@/model/filter';
 import { DEFAULT_OPTIONS, SOURCES, type ChatSummary, type Conversation, type ExportOptions } from '@/model/types';
@@ -33,7 +34,19 @@ export default defineContentScript({
           job: running,
           batch: !!running && batchRunning,
         });
-      } else if (msg.type === 'c2p:outline') {
+      } else if (msg.type === 'c2p:stop') {
+        stopRequested = true;
+        sendResponse({ ok: true });
+      } else if (msg.type === 'c2p:outline' || msg.type === 'c2p:start' || msg.type === 'c2p:list' || msg.type === 'c2p:start-batch') {
+        hasConsent().then((agreed) => (agreed ? read(msg, sendResponse) : sendResponse({ ok: false, error: CONSENT_NEEDED })));
+        return true;
+      }
+      return false;
+    });
+
+    /** The requests that read chats. */
+    const read = (msg: RuntimeMessage, sendResponse: (response: unknown) => void) => {
+      if (msg.type === 'c2p:outline') {
         captureCached(() => {}).then(
           (conv) =>
             sendResponse({
@@ -47,7 +60,6 @@ export default defineContentScript({
             }),
           (e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }),
         );
-        return true;
       } else if (msg.type === 'c2p:start') {
         if (running) sendResponse({ ok: false, error: 'An export is already running in this tab.', jobId: running });
         else sendResponse({ ok: true, jobId: startExport(msg.options) });
@@ -59,17 +71,12 @@ export default defineContentScript({
             (page) => sendResponse({ ok: true, ...page }),
             (e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }),
           );
-          return true;
         }
       } else if (msg.type === 'c2p:start-batch') {
         if (running) sendResponse({ ok: false, error: 'An export is already running in this tab.', jobId: running });
         else sendResponse({ ok: true, jobId: startBatch(msg.chats, msg.options) });
-      } else if (msg.type === 'c2p:stop') {
-        stopRequested = true;
-        sendResponse({ ok: true });
       }
-      return false;
-    });
+    };
 
     if (E2E) {
       window.addEventListener('message', (e) => {

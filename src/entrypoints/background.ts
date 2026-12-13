@@ -1,3 +1,4 @@
+import { CONSENT_NEEDED, hasConsent } from '@/consent';
 import type { RuntimeMessage } from '@/messaging';
 import { toBase64 } from '@/messaging';
 import { storedOptions } from '@/model/stored-options';
@@ -32,6 +33,11 @@ async function ensureOffscreen(): Promise<void> {
  * keyboard shortcut does; the popup is not needed.
  */
 async function exportTab(tabId: number): Promise<{ ok: boolean; error?: string; jobId?: string }> {
+  if (!(await hasConsent())) {
+    // The popup explains and asks. Browsers that can't open it from here wait for a click on the icon.
+    await browser.action?.openPopup?.().catch(() => {});
+    return { ok: false, error: CONSENT_NEEDED };
+  }
   const ping = () => browser.tabs.sendMessage(tabId, { type: 'c2p:ping' } satisfies RuntimeMessage) as Promise<{ conversation?: boolean } | undefined>;
   let state = await ping().catch(() => undefined);
   if (!state) {
