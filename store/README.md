@@ -36,6 +36,7 @@ All are 24-bit JPEG without transparency, as the Chrome Web Store requires.
 > • A self-contained web page, Markdown (with images in a ZIP), JSON or plain text.
 > • Works with ChatGPT and Claude, plus Gemini, Perplexity, Grok and DeepSeek (experimental). Long chats are never cut off: the extension reads the same data the chat page uses.
 > • Reading comfort: presets for dyslexia, ADHD, low vision and visual stress, with a live preview. Choose the font (Lexend, Atkinson Hyperlegible, OpenDyslexic and more), size, spacing and page colour.
+> • Press Alt+Shift+P to export the open chat with your last settings, without opening the popup.
 > • Pick which messages to export, and whether to include reasoning, tool output and timestamps.
 >
 > Private by design: everything happens on your device. No account, no analytics, no uploads. The only optional network request downloads a font file when a chat uses a script the bundled fonts don't cover (for example Tamil or Chinese), and you can turn it off.
