@@ -2,6 +2,8 @@
 
 <img alt="Chat2PDF: every AI chat, beautifully typeset. The popup next to an exported PDF of a ChatGPT conversation." src="store/screenshot-1-hero.jpg" width="900">
 
+**[Open the web version](https://keerthivasan-venkitajalam.github.io/chat2pdf/app/)** · [Website](https://keerthivasan-venkitajalam.github.io/chat2pdf/) · [Get the extension](https://github.com/Keerthivasan-Venkitajalam/chat2pdf/releases/latest)
+
 Export **ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek** conversations to beautifully typeset **PDF**, editable **Word (.docx)**, a self-contained **web page**, **Markdown**, **JSON** and **plain text**, entirely on your device. Chrome, Edge, Brave and other Chromium browsers, Firefox, and Safari (via Xcode).
 
 Chat2PDF reads conversations through the same data the chat page uses, so long chats are never cut off by lazy loading. PDFs are typeset by [Typst](https://typst.app) compiled to WebAssembly and running inside the extension. The result is a real document, not a screenshot: selectable text, vector math, clickable links, a bookmark per message, page numbers, running headers and an accessibility-tagged structure. Word files use native headings, tables, lists and **editable Word equations**. **Mermaid diagrams are drawn as real vector diagrams** in PDF, Word and web pages, not left as code.
@@ -23,16 +25,14 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 
 <sub>Every image is real output: pages of exported PDFs and Word files and the built popup, composed by <code>scripts/store-assets.mjs</code>. Listing copy, permission justifications and privacy answers for the browser stores are in <a href="store/README.md">store/README.md</a>.</sub>
 
-### What sets it apart
+### What it is good at
 
-Compared with the exporters on the Chrome Web Store and GitHub as of October 2026 (AI Exporter, ChatGPT Exporter, YourAIScroll, Claude Exporter, Chat2Note and others):
-
-- **Free and fully local.** Every format is free; some competitors put Markdown, PDF or bulk export behind a subscription (AI Toolbox's Claude exporter, for one), and web-to-PDF services convert on their servers.
-- **Typeset, not printed.** Most tools print the web page or screenshot it into a PDF. Chat2PDF typesets: real math, page breaks that respect code and images, bookmarks, a contents page, tagged PDF.
+- **Typeset, not printed.** Chat2PDF does not print the web page or take a screenshot. It typesets the conversation: real math, page breaks that respect code and images, bookmarks, a contents page, a tagged PDF.
+- **Free and local.** Every format is free, there is no account, and no server sees your chats.
 - **Diagrams drawn.** Mermaid diagrams become vector figures in PDF and web pages and pictures in Word. Markdown keeps the source, which GitHub and Obsidian draw natively.
 - **Editable Word equations** (OMML), not images of formulas.
 - **Reading comfort** for dyslexia, ADHD, low vision and visual stress, based on published guidance.
-- **Six sites, one model.** Every site is captured into the same conversation model, so every format and option works everywhere.
+- **Your whole history.** Search and export everything in the data export that ChatGPT or Claude emails you.
 
 ## Sites
 
@@ -101,25 +101,21 @@ The presets follow published guidance: the British Dyslexia Association's *Dysle
 
 In Word files, the chosen font is **embedded** so the document looks the same on computers that don't have it, and the page colour, sizes, line and letter spacing, bold emphasis and word beginnings carry over. Word has no word-spacing setting, so that one is PDF-only, and Word shows page colours on screen but prints them only if "Print background colors" is on.
 
-## Install
+## Use it
 
-```bash
-npm install
-npm run fonts              # bundled fonts: from npm packages and checksum-pinned CDN files
-npm run build              # Chrome / Edge → .output/chrome-mv3
-npm run build -- -b firefox  # Firefox → .output/firefox-mv2
-npm run build -- -b safari   # Safari → .output/safari-mv2
-```
+**In your browser, nothing to install:** [the web version](https://keerthivasan-venkitajalam.github.io/chat2pdf/app/) opens the data export that ChatGPT or Claude emails you, in any modern browser, phones included. It runs the same code as the extension, on your device.
 
-- **Chrome, Edge, Brave, Opera:** `chrome://extensions` → Developer mode → Load unpacked → `.output/chrome-mv3`.
-- **Firefox:** `about:debugging` → This Firefox → Load Temporary Add-on → `.output/firefox-mv2/manifest.json`.
-- **Safari (macOS):** `xcrun safari-web-extension-converter .output/safari-mv2`, then build and run the generated Xcode project, and enable the extension in Safari's settings.
+**As an extension**, to export the chat you have open:
 
-Store packages: `npm run zip` (Chrome Web Store) and `npx wxt zip -b firefox` (AMO package plus the sources archive Mozilla asks for).
+- **Chrome, Edge, Brave, Opera:** download `chat2pdf-…-chrome.zip` from the [latest release](https://github.com/Keerthivasan-Venkitajalam/chat2pdf/releases/latest) and unpack it. Open `chrome://extensions`, turn on Developer mode, choose *Load unpacked* and pick the folder.
+- **Firefox (140 or later):** download `chat2pdf-…-firefox.zip`, open `about:debugging` → This Firefox → Load Temporary Add-on, and pick the ZIP. Firefox forgets temporary add-ons when it closes; a permanent install needs the version signed by Mozilla.
+- **Safari (macOS):** build it from source (below), run `xcrun safari-web-extension-converter .output/safari-mv2`, build the generated Xcode project and enable the extension in Safari's settings.
+
+The first time you open it, Chat2PDF says what it reads and asks for your agreement. It reads nothing before that.
 
 Open a conversation, click the Chat2PDF icon, choose a format, press **Export**. To export part of a chat, set **Messages** to *Choose…* and tick the messages you want. A progress card appears on the page; the file lands in your Downloads folder.
 
-**Your whole history, from the official data export.** ChatGPT (*Settings → Data controls → Export data*) and Claude (*Settings → Privacy → Export data*) both email you a ZIP with every chat you have had. Choose *Export your whole history* in the popup and drop it there. You can search everything that was said, read any chat as a page, and export the ones you want in any format, without opening either site. The ZIP is read through its index and unpacked only where needed, so multi-gigabyte exports work; a test history of 30,000 chats (99 MB of JSON) opens in about 5 seconds. ChatGPT exports include your images. Claude exports only name uploaded files, so those are listed, not shown.
+**Your whole history, from the official data export.** ChatGPT (*Settings → Data controls → Export data*) and Claude (*Settings → Privacy → Export data*) both email you a ZIP with every chat you have had. Choose *Export your whole history* in the popup, or open the [web version](https://keerthivasan-venkitajalam.github.io/chat2pdf/app/), and drop it there. You can search everything that was said, read any chat as a page, and export the ones you want in any format, without opening either site. The ZIP is read through its index and unpacked only where needed, so multi-gigabyte exports work; a test history of 30,000 chats (99 MB of JSON) opens in about 5 seconds. ChatGPT exports include your images. Claude exports only name uploaded files, so those are listed, not shown.
 
 **Several chats at once (ChatGPT and Claude).** Switch the popup to *Several chats*, also from the site's home page. Search your history, tick up to 100 chats and export them in any format as one ZIP, with dated file names and an index page that links to every chat.
 - A chat that can't be read is skipped, and the index says why.
@@ -162,6 +158,22 @@ popup ──start──▶ content script on the chat site
 - **`src/engine/host.ts`**: the export engine, hosted per browser.
 - **`wxt.config.ts`**: per-browser manifests, and the patch for typst.ts building functions from strings (forbidden in extensions).
 
+## Build from source
+
+Needs Node.js 22 and npm 10, on Windows, macOS or Linux. These commands produce exactly the files in the release packages:
+
+```bash
+npm ci
+npm run fonts                # bundled fonts: from npm packages and checksum-pinned CDN files
+npm run build                # Chrome / Edge → .output/chrome-mv3
+npm run build -- -b firefox  # Firefox → .output/firefox-mv2
+npm run build -- -b safari   # Safari → .output/safari-mv2
+npm run zip                  # the Chrome package
+npx wxt zip -b firefox       # the Firefox package, and the sources archive Mozilla asks for
+```
+
+The sources archive was unpacked in an empty folder, built with these commands and compared with the Firefox package: all files were identical.
+
 ## Development
 
 ```bash
@@ -175,6 +187,7 @@ npm run check:pdfua    # every PDF the tests typeset, checked against PDF/UA-1 b
 npm run sbom           # CycloneDX SBOM of the shipped dependencies
 npm run build && npm run e2e   # built extension in Chromium against mock ChatGPT, Claude, Grok and DeepSeek sites
 npm run e2e:firefox            # Firefox build in Playwright's Firefox (installed as a temporary add-on)
+npm run build:site && npm run e2e:site   # the website and web version, in Chromium, Firefox and WebKit
 ```
 
 ## What has been verified
@@ -182,9 +195,10 @@ npm run e2e:firefox            # Firefox build in Playwright's Firefox (installe
 - **Unit and rendering tests (145):** adapters for all six sites against fixtures (including branch selection, citation markers, control messages and API errors for Grok and DeepSeek); web page structure, MathML, embedded images and that hostile chat content (scripts, `onerror`, `javascript:` links) is neutralised; JSON and text; Mermaid source discovery, SVG sizing and diagram embedding in PDF and Word; contents page; message selection; document-language detection; PDF rendering (light, dark, serif/Letter, hostile input, corrupt images, a 240-message chat, Tamil and Chinese fonts fetched live); every reading-comfort preset plus OpenDyslexic and dark high-contrast, each checked to compile without font warnings and to embed the right font; Markdown/ZIP; and Word output.
 - **PDF/UA-1 (accessible PDF):** `npm run check:pdfua` writes out the exact Typst project each test hands to the compiler (19 documents: all six sites, diagrams, tables, citations, the hostile-input chat, dark mode, every reading-comfort preset) and compiles it with the native Typst 0.14.2 CLI, the same version as the extension's WebAssembly compiler, in `--pdf-standard ua-1` mode, which refuses documents with missing alternative text, skipped heading levels, untagged decoration or text a font cannot show. All 19 pass with no errors or warnings; CI runs the check on every push. The first run found the gaps fixed in 0.3.0: formulas and logos without alternative text, and headings that jumped from a message (level 1) straight to level 3. The extension's own PDFs are tagged the same way but do not carry the PDF/UA identifier, because the WebAssembly API has no switch for it.
 - **Word files are checked independently:** pandoc reads every equation back as the right TeX (e.g. `\frac{e^{z_i - \max_k z_k}}{\sum_{j=1}^{n} …}`, `\boxed{…}`), python-docx opens the file and finds the tables and images, the dyslexia-friendly file embeds Lexend and has the cream page, and emphasis reads back as bold.
-- **Chrome end to end (114 checks):** the built extension, loaded in Chromium, exports a ChatGPT chat to PDF, Word and Markdown and a Claude chat to PDF and Word from mock sites that serve the conversation APIs, sessions and images; the popup's dyslexia preset fills in every setting, the preview uses the real font, changing a setting switches to Custom, and the exported PDF and Word files use Lexend. It also exports a ChatGPT chat as a web page, text and JSON; uses the message picker to export 2 chosen messages; exports a Grok chat (with a Mermaid diagram drawn by the real Mermaid in the browser) to a web page, PDF with contents page and Word; and a DeepSeek chat to Markdown and PDF. It picks several chats from a paged, searchable history and checks the ZIP: complete PDFs, dated names, an index naming the deleted chat it had to skip, a rate limit waited out, and Stop saving what was done. It opens a ChatGPT and a Claude data export together, searches the messages, reads a chat as a page, exports to PDF and Word with the images from the ZIP, and checks that neither site was contacted. A full PDF export, including the first WebAssembly load and font downloads, takes about 5 seconds.
+- **Chrome end to end (116 checks):** the built extension, loaded in Chromium, refuses every way of reading a chat until the person agrees, then exports a ChatGPT chat to PDF, Word and Markdown and a Claude chat to PDF and Word from mock sites that serve the conversation APIs, sessions and images; the popup's dyslexia preset fills in every setting, the preview uses the real font, changing a setting switches to Custom, and the exported PDF and Word files use Lexend. It also exports a ChatGPT chat as a web page, text and JSON; uses the message picker to export 2 chosen messages; exports a Grok chat (with a Mermaid diagram drawn by the real Mermaid in the browser) to a web page, PDF with contents page and Word; and a DeepSeek chat to Markdown and PDF. It picks several chats from a paged, searchable history and checks the ZIP: complete PDFs, dated names, an index naming the deleted chat it had to skip, a rate limit waited out, and Stop saving what was done. It opens a ChatGPT and a Claude data export together, searches the messages, reads a chat as a page, exports to PDF and Word with the images from the ZIP, and checks that neither site was contacted. A full PDF export, including the first WebAssembly load and font downloads, takes about 5 seconds.
 - **Firefox end to end:** the Firefox build, installed as a temporary add-on in Playwright's Firefox, captures a chat, downloads its images, typesets the PDF in the background page and saves it, then exports a Grok chat as a web page with its Mermaid diagram drawn in the background page. This run found two Firefox-only bugs, both fixed: Firefox content scripts don't resolve relative URLs in `fetch` (every export would have failed), and data fetched in the page's context can't be sliced by the extension (`pageFetch` now copies it). Playwright's Firefox can't open extension pages, so this test starts the export through a hook compiled only into `--mode e2e` builds; release builds don't contain it. The data export page is tested from a test address instead, with the built page, engine and WebAssembly running in Firefox and only the extension's settings and file addresses stubbed.
-- **Firefox package:** Mozilla's `web-ext lint` reports 0 errors. Its 22 warnings are in third-party code: feature-detection and `innerHTML` use in bundled libraries and in Mermaid's unmodified files (Mermaid sanitises with DOMPurify; `Function` fallbacks are never reached and would be blocked by the extension's CSP). Mermaid ships as its own prebuilt files rather than bundled, so every file stays under the 5 MB the validator can parse and reviewers can match them to the published package.
+- **Web version:** the built site, served from a subfolder as on GitHub Pages, opens the sample chats and typesets a PDF in Chromium, Firefox and WebKit (Safari's engine), and asks no other site for anything but Noto font files.
+- **Firefox package:** Mozilla's `web-ext lint` reports 0 errors. Its warnings are in third-party code: feature-detection and `innerHTML` use in bundled libraries and in Mermaid's unmodified files (Mermaid sanitises with DOMPurify; `Function` fallbacks are never reached and would be blocked by the extension's CSP). Mermaid ships as its own prebuilt files rather than bundled, so every file stays under the 5 MB the validator can parse and reviewers can match them to the published package.
 
 ## Known limitations
 
@@ -194,7 +208,7 @@ npm run e2e:firefox            # Firefox build in Playwright's Firefox (installe
 - HTML/React artifacts are shown as source, not rendered. Mermaid diagram labels in PDFs are measured with Inter, so other scripts in diagram labels may be spaced slightly off.
 - Word's contents page isn't generated (Word would ask to update fields on opening); PDF and web pages have one.
 - Shared links (`/share/…`) are not supported; open the conversation itself.
-- The unpacked extension is about 57 MB (28 MB Typst compiler, 13 MB colour emoji font, 5 MB Mermaid loaded only on demand); store packages are 24 MB.
+- The unpacked extension is about 58 MB (28 MB Typst compiler, 13 MB colour emoji font, 5 MB Mermaid loaded only on demand); store packages are 24 MB.
 
 ## Contributing, security and conduct
 
@@ -205,4 +219,4 @@ npm run e2e:firefox            # Firefox build in Playwright's Firefox (installe
 
 ## Licence
 
-MIT. Third-party components and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Bundled fonts (Inter, Inter Tight, JetBrains Mono, Lexend, Atkinson Hyperlegible, OpenDyslexic, Libertinus, New Computer Modern Math, Twemoji) are under the SIL Open Font License or CC-BY; Typst and typst.ts under Apache 2.0; docx, temml, turndown, Mermaid, lowlight, mdast-util-to-hast, hast-util-to-html and LobeHub Icons under MIT; Simple Icons under CC0. Brand logos remain trademarks of their owners.
+MIT. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and their full licence texts ship with the extension and the web version as `licenses.txt`. Chat2PDF is an independent project, not affiliated with or endorsed by OpenAI, Anthropic, Google, Perplexity, xAI or DeepSeek. Bundled fonts (Inter, Inter Tight, JetBrains Mono, Lexend, Atkinson Hyperlegible, OpenDyslexic, Libertinus, New Computer Modern Math, Twemoji) are under the SIL Open Font License or CC-BY; Typst and typst.ts under Apache 2.0; docx, temml, turndown, Mermaid, lowlight, mdast-util-to-hast, hast-util-to-html and LobeHub Icons under MIT; Simple Icons under CC0. Brand logos remain trademarks of their owners.

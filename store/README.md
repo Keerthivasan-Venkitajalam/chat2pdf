@@ -45,11 +45,13 @@ All are 24-bit JPEG without transparency, as the Chrome Web Store requires.
 >
 > Private by design: everything happens on your device. No account, no analytics, no uploads. The only optional network request downloads a font file when a chat uses a script the bundled fonts don't cover (for example Tamil or Chinese), and you can turn it off.
 >
-> Open source (MIT).
+> Before the first export, Chat2PDF tells you what it reads and asks for your agreement.
+>
+> Open source (MIT). Independent project, not affiliated with or endorsed by OpenAI, Anthropic, Google, Perplexity, xAI or DeepSeek.
 
 ## Single purpose
 
-> Export the user's AI chat conversations from the site open in the current tab to document files (PDF, Word, web page, Markdown, JSON or text).
+> Export the user's own AI chat conversations, from the chat site open in the current tab or from the data export file that site gave them, to document files (PDF, Word, web page, Markdown, JSON or text).
 
 ## Permission justifications
 
@@ -59,22 +61,40 @@ All are 24-bit JPEG without transparency, as the Chrome Web Store requires.
 | `downloads` | Saves the exported file to the user's Downloads folder. |
 | `offscreen` | Runs the Typst typesetter (WebAssembly) in an offscreen document, because the service worker cannot host it. |
 | `scripting` | Adds the exporter to chat tabs that were already open before the extension was installed, so the user doesn't have to reload them. |
-| Host access: chatgpt.com (and chat.openai.com), claude.ai, gemini.google.com, perplexity.ai (and www.), grok.com, chat.deepseek.com | Reads the conversation open in the tab, through the same requests the chat page makes with the user's existing session, when the user presses Export. When the user chooses "Several chats", it also reads the list of their chats and the ones they tick. |
+| Host access: chatgpt.com, claude.ai, gemini.google.com, perplexity.ai (and www.), grok.com, chat.deepseek.com | Reads the conversation open in the tab, through the same requests the chat page makes with the user's existing session, when the user presses Export. When the user chooses "Several chats", it also reads the list of their chats and the ones they tick. |
 | Host access: *.oaiusercontent.com, *.googleusercontent.com, assets.grok.com | Downloads the images inside that conversation so they appear in the exported file. |
 
 **Remote code:** None. All code ships in the package. The WebAssembly typesetter is bundled. Font files downloaded on demand are data, not code.
 
 ## Privacy practices (Chrome "Data usage" form)
 
-- **Data collected:** none. Leave every category unticked. The conversation is processed in the extension and saved as a local file; it is never sent to the developer or any third party.
-- **Certifications:** tick all three. The developer does not sell or transfer user data to third parties, does not use it for unrelated purposes, and does not use it to determine creditworthiness or for lending.
-- **Privacy policy URL:** the repository's `PRIVACY.md`.
+Chrome's [user data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) (questions 3 and 10) says that data an extension only processes on the user's device must be disclosed too, and that the product itself must explain and ask before handling it. The popup does that on first run (`src/consent.ts`), and the form has to match:
 
-Firefox: the manifest already declares `data_collection_permissions: { required: ['none'] }`. AMO also asks for the source code archive (`npx wxt zip -b firefox` produces it) and build instructions (README, Install).
+- **Tick:** *Authentication information* (requests use the session the browser has for the chat site; on ChatGPT and DeepSeek the page's session token, sent only back to that site), *Personal communications* (the chats) and *Website content* (the chats' text and images).
+- **Leave unticked:** everything else.
+- **Certifications:** tick all three. Data is not sold or transferred to third parties, not used for anything unrelated to the single purpose, and not used for creditworthiness or lending.
+- **Privacy policy URL:** `https://keerthivasan-venkitajalam.github.io/chat2pdf/privacy.html` (the same text as `PRIVACY.md`).
+
+Firefox is different: Mozilla's consent rules are about data that leaves the device. Nothing does, so the manifest declares `data_collection_permissions: { required: ['none'] }`.
 
 ## Test instructions for reviewers
 
 1. Sign in to chatgpt.com (any free account) and open any conversation.
-2. Click the Chat2PDF toolbar icon, choose PDF, press **Export PDF**.
+2. Click the Chat2PDF toolbar icon, press **Agree and continue** (first run only), choose PDF, press **Export PDF**.
 3. A progress card appears on the page and the PDF is saved to Downloads.
 4. Repeat with Word or Markdown, or try **Reading comfort → Dyslexia-friendly**.
+5. No account needed: click the icon on any page, choose **Export your whole history**, and drop a ChatGPT or Claude data export there. The web version at https://keerthivasan-venkitajalam.github.io/chat2pdf/app/ is the same page with sample chats.
+
+**Notes for Mozilla's reviewers:**
+
+> Built with WXT and Vite from the attached sources; the commands are in README.md under "Build from source", and reproduce this package exactly. The linter's eval and innerHTML warnings are in unmodified third-party code (Mermaid's published files, and feature detection in bundled libraries). The extension's content security policy blocks string evaluation; `scripts/no-eval.mjs` replaces the places where typst.ts would need it. Nothing is loaded from the network except, optionally, Noto font files from cdn.jsdelivr.net.
+
+## Submitting
+
+Do this once the repository is public and the site is live, since both stores open the privacy policy link.
+
+1. **Make a release.** Push the tag `v` + the version in `package.json`. The release workflow builds, checks and attests the packages. Use those files, not a local build.
+2. **Chrome Web Store:** register at [the developer dashboard](https://chrome.google.com/webstore/devconsole) (one-time fee; the account's email address cannot be changed later, and 2-step verification is needed). *Add new item*, upload the `chrome.zip`, then fill in Store listing, Privacy and Test instructions from this file.
+3. **Firefox Add-ons:** [submit a new add-on](https://addons.mozilla.org/developers/addon/submit/), *On this site*, upload the `firefox.zip`, answer **Yes** to the source code question and upload the `sources.zip`. Paste the reviewer notes above.
+4. **Microsoft Edge Add-ons:** register at [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/) (free) and upload the same `chrome.zip`.
+5. When a store page is live, put its address in `STORES` in `scripts/build-site.mjs`; the button appears on the website.
