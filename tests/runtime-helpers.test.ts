@@ -17,7 +17,8 @@ describe('extension messaging helpers', () => {
     expect(chunks.map((c) => c.last)).toEqual([false, false, true]);
     // Buffer comparison: a deep equality diff of 20 MB would exhaust the heap.
     expect(Buffer.compare(concatBytes(chunks.map((c) => fromBase64(c.b64))), bytes)).toBe(0);
-  });
+    // About 1.5 s alone, but CPU-bound: it runs beside the WebAssembly typesetting tests.
+  }, 30_000);
 
   it('sends a single empty chunk for an empty file', () => {
     expect([...base64Chunks(new Uint8Array())]).toEqual([{ b64: '', last: true }]);
