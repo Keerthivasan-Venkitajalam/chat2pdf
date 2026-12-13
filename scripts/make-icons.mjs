@@ -18,7 +18,9 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 for (const size of [16, 32, 48, 128]) {
   await page.setViewportSize({ width: size, height: size });
-  await page.setContent(`<style>html,body{margin:0;background:transparent}</style>${svg.replace('<svg ', `<svg width="${size}" height="${size}" `)}`);
+  // The Chrome Web Store asks for 96 px of artwork and clear space around it in the 128 px icon.
+  const art = size === 128 ? svg.replace('viewBox="0 0 128 128"', 'viewBox="-16 -16 160 160"') : svg;
+  await page.setContent(`<style>html,body{margin:0;background:transparent}</style>${art.replace('<svg ', `<svg width="${size}" height="${size}" `)}`);
   writeFileSync(`public/icon/${size}.png`, await page.screenshot({ omitBackground: true }));
 }
 await browser.close();
