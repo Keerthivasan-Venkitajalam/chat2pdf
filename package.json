@@ -1,14 +1,21 @@
 {
   "name": "chat2pdf",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Export ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to typeset PDF, Word, web pages, Markdown, JSON and text, entirely on your device.",
   "private": true,
   "type": "module",
   "license": "MIT",
+  "homepage": "https://keerthivasan-venkitajalam.github.io/chat2pdf/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Keerthivasan-Venkitajalam/chat2pdf.git"
+  },
+  "bugs": "https://github.com/Keerthivasan-Venkitajalam/chat2pdf/issues",
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
     "zip": "wxt zip",
+    "build:site": "node scripts/build-site.mjs",
     "fonts": "node scripts/fetch-fonts.mjs",
     "icons": "node scripts/make-icons.mjs",
     "brand-icons": "node scripts/build-icons.mjs",
@@ -16,6 +23,7 @@
     "test": "vitest run",
     "e2e": "node scripts/e2e.mjs",
     "postinstall": "wxt prepare",
+    "e2e:site": "node scripts/e2e-site.mjs",
     "e2e:firefox": "wxt build -b firefox --mode e2e && node scripts/e2e-firefox.mjs && wxt build -b firefox",
     "lint": "biome ci .",
     "format": "biome check --write .",

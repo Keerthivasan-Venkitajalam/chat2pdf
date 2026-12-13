@@ -6,13 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
 ### Added
+- A website with a web version of the data export page: the same code and engine as the extension, in any modern browser, with sample chats to try. Built by `npm run build:site` and tested in Chromium, Firefox and WebKit.
+- A first-run card that says what the extension reads and asks for agreement. Until then every way of reading a chat is refused, including the keyboard shortcut.
+- The full licence texts of all bundled fonts and libraries (`licenses.txt`), and the privacy policy, inside the extension.
 - Export from the official ChatGPT and Claude data exports: a page that opens the ZIP they email you, searches every message in it, opens any chat for reading, and exports the chosen ones in any format (one file, or ZIPs with an index page). Handles numbered conversation files, ZIPs inside a ZIP, ZIP64 archives over 4 GB, several exports at once, and untitled or damaged chats. Needs no new permission and contacts neither site.
 - Export several chats at once from ChatGPT and Claude, also from the site's home page: a searchable history in the popup, up to 100 chats in any format, one ZIP with dated names and an index page. Failed chats are skipped and explained, rate limits are waited out, Stop saves what is done, and a reopened popup picks up the running export. Needs no new permission.
 - Keyboard shortcut (Alt+Shift+P, changeable in the browser's shortcut settings) that exports the open conversation with the last-used settings, without the popup. Needs no new permission. The popup shows the assigned keys.
 - Store listing kit in `store/`: five 1280×800 screenshots, the small and marquee promo tiles, listing copy, single-purpose statement, permission justifications, privacy-practice answers and reviewer test steps.
 - `scripts/store-assets.mjs` renders those images from real output: exported PDF pages, a Word file rendered by LibreOffice, and the built popup driven against a mock chat site.
 - README hero and gallery from the same images.
+
+### Changed
+- Needs Chrome 116 or Firefox 140. The extension no longer asks for access to chat.openai.com, which only redirects to chatgpt.com.
+- The 128-pixel icon has the clear space the Chrome Web Store asks for.
 
 ### Fixed
 - Files attached to Claude messages that are not images are now listed in the export instead of being left out.
