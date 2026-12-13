@@ -63,7 +63,7 @@ export async function runExport(conv: Conversation, options: ExportOptions, onPr
   if (!filtered.messages.length) throw new Error('This conversation has no messages to export.');
   const notes: string[] = [];
   const missing = Object.values(conv.assets).filter((a) => !a.data?.length).length;
-  if (missing) notes.push(`${missing} image${missing > 1 ? 's' : ''} could not be downloaded`);
+  if (missing) notes.push(`${missing} image${missing > 1 ? 's' : ''} could not be loaded`);
 
   if (options.format === 'markdown') {
     onProgress('Writing Markdown…', 0.6);

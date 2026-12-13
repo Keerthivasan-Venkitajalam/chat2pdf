@@ -43,6 +43,8 @@ const ROOT = '00000000-0000-4000-8000-000000000000';
 /** The branch the user is viewing: walk up from the current leaf. */
 export function activeMessages(conv: ClaudeConversation): ClaudeMessage[] {
   const all = conv.chat_messages ?? [];
+  // The official data export is a flat list: no links between messages, and no pointer.
+  if (!all.some((m) => m.parent_message_uuid)) return all;
   const byId = new Map(all.map((m) => [m.uuid, m]));
   let leaf = conv.current_leaf_message_uuid && byId.get(conv.current_leaf_message_uuid);
   if (!leaf) {
@@ -50,7 +52,7 @@ export function activeMessages(conv: ClaudeConversation): ClaudeMessage[] {
     const parents = new Set(all.map((m) => m.parent_message_uuid));
     leaf = all
       .filter((m) => !parents.has(m.uuid))
-      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0) || (a.created_at ?? '').localeCompare(b.created_at ?? ''))
       .at(-1);
   }
   const path: ClaudeMessage[] = [];
@@ -76,15 +78,22 @@ export function parseClaude(raw: ClaudeConversation, url?: string): Conversation
   const artifacts = new Map<string, ArtifactState>();
   const messages: Message[] = [];
 
-  for (const m of activeMessages(raw)) {
-    const user = m.sender === 'human';
+  for (const [i, m] of activeMessages(raw).entries()) {
+    // A "human" turn of nothing but tool results is the tools answering, not the person.
+    const user = m.sender === 'human' && !(m.content?.length && m.content.every((b) => b.type === 'tool_result'));
     const blocks: Block[] = [];
     const sources: SourceLink[] = [];
     const content: ClaudeBlock[] = m.content?.length ? m.content : m.text ? [{ type: 'text', text: m.text }] : [];
 
+    const named = new Set<string>();
     for (const f of [...(m.files_v2 ?? []), ...(m.files ?? [])]) {
       const pointer = f.preview_asset?.url ?? f.preview_url ?? f.thumbnail_url;
-      if (f.file_kind !== 'image' || !pointer || !f.file_uuid || assets[f.file_uuid]) continue;
+      if (f.file_kind !== 'image' || !pointer || !f.file_uuid) {
+        // Not a picture, or (in a data export) only its name: list it like any other attachment.
+        if (f.file_name && !assets[f.file_uuid ?? '']) named.add(f.file_name);
+        continue;
+      }
+      if (assets[f.file_uuid]) continue;
       assets[f.file_uuid] = { id: f.file_uuid, name: f.file_name ?? 'image', mimeType: 'image/png', pointer };
       blocks.push({ type: 'image', assetId: f.file_uuid, alt: f.file_name });
     }
@@ -121,15 +130,17 @@ export function parseClaude(raw: ClaudeConversation, url?: string): Conversation
     }
 
     for (const a of m.attachments ?? []) {
-      blocks.push({ type: 'attachment', name: a.file_name ?? 'file', mimeType: a.file_type, size: a.file_size });
+      blocks.push({ type: 'attachment', name: a.file_name || 'file', mimeType: a.file_type, size: a.file_size });
+      named.delete(a.file_name ?? '');
     }
+    for (const name of named) blocks.push({ type: 'attachment', name });
     if (sources.length) blocks.push({ type: 'sources', items: dedupe(sources) });
     if (!blocks.length) continue;
 
     const role = user ? 'user' : 'assistant';
     const last = messages.at(-1);
     if (last && last.role === role && role === 'assistant') last.blocks.push(...blocks);
-    else messages.push({ id: m.uuid, role, createdAt: m.created_at, blocks });
+    else messages.push({ id: m.uuid ?? `message-${i + 1}`, role, createdAt: m.created_at, blocks });
   }
 
   // Each artifact is shown in full where it was last changed; earlier
