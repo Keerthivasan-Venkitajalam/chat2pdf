@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Export your whole history – Chat2PDF</title>
+    <link rel="icon" href="/icon/32.png" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <section id="start">
+        <img src="/icon/128.png" alt="" width="64" height="64" />
+        <h1>Your whole history, as documents</h1>
+        <p class="lede">ChatGPT and Claude will both send you a file with every chat you have had. Open it here to search all of it, and export what you want to keep.</p>
+
+        <label id="drop">
+          <input type="file" id="file" accept=".zip,.json,application/zip,application/json" multiple />
+          <b class="big">Drop your data export here</b>
+          <span class="choose">or choose the ZIP file</span>
+        </label>
+        <p id="problem" role="alert" hidden></p>
+        <div id="opening" hidden>
+          <div class="track"><div class="bar"></div></div>
+          <p aria-live="polite"></p>
+        </div>
+
+        <div class="how">
+          <section>
+            <h2><img id="chatgpt-logo" alt="" width="20" height="20" />From ChatGPT</h2>
+            <p>Open Settings, then Data controls, and choose Export data. OpenAI emails you a link to the ZIP.</p>
+          </section>
+          <section>
+            <h2><img id="claude-logo" alt="" width="20" height="20" />From Claude</h2>
+            <p>Open Settings, then Privacy, and choose Export data. Anthropic emails you a link to the ZIP.</p>
+          </section>
+        </div>
+        <p class="fine">The file is read on this computer and never uploaded.</p>
+      </section>
+
+      <form id="work" hidden>
+        <header>
+          <div>
+            <h1 id="summary">Your chats</h1>
+            <p id="about"></p>
+          </div>
+          <button type="button" class="quiet" id="another">Open another file</button>
+        </header>
+
+        <section class="chats" aria-label="Chats">
+          <div class="tools">
+            <input type="search" id="search" placeholder="Search titles and messages" aria-label="Search titles and messages" autocomplete="off" spellcheck="false" />
+            <select id="when" aria-label="Year"></select>
+          </div>
+          <div class="count">
+            <span id="count" aria-live="polite"></span>
+            <button type="button" class="link" id="all">Select all</button>
+            <button type="button" class="link" id="none">Clear</button>
+          </div>
+          <ul id="list"></ul>
+        </section>
+
+        <aside>
+          <div class="panel">
+            <label class="row"
+              ><span>Format</span>
+              <select name="format">
+                <option value="pdf">PDF</option>
+                <option value="docx">Word</option>
+                <option value="html">Web page</option>
+                <option value="markdown">Markdown</option>
+                <option value="json">JSON</option>
+                <option value="txt">Plain text</option>
+              </select></label
+            >
+            <label class="row" data-formats="pdf docx html"
+              ><span>Reading style</span>
+              <select name="profile">
+                <option value="standard">Standard</option>
+                <option value="dyslexia">Dyslexia-friendly</option>
+                <option value="adhd">ADHD focus</option>
+                <option value="low-vision">Low vision</option>
+                <option value="visual-stress">Visual stress</option>
+                <option value="calm">Calm &amp; minimal</option>
+                <option value="custom" hidden>Custom (set in the popup)</option>
+              </select></label
+            >
+            <label class="row" data-formats="pdf html"
+              ><span>Appearance</span>
+              <select name="theme">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select></label
+            >
+            <label class="row" data-formats="pdf docx"
+              ><span>Paper</span>
+              <select name="paper">
+                <option value="a4">A4</option>
+                <option value="us-letter">Letter</option>
+              </select></label
+            >
+            <label class="row"><span>Reasoning</span><input type="checkbox" class="switch" name="includeReasoning" /></label>
+            <label class="row"><span>Code, searches &amp; tool output</span><input type="checkbox" class="switch" name="includeToolCalls" /></label>
+            <label class="row"><span>Timestamps</span><input type="checkbox" class="switch" name="includeTimestamps" /></label>
+          </div>
+          <button type="submit" id="export" class="primary" disabled>Export</button>
+          <div id="status" hidden>
+            <div class="track"><div class="bar"></div></div>
+            <p aria-live="polite"></p>
+          </div>
+          <p class="fine" id="hint"></p>
+        </aside>
+      </form>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

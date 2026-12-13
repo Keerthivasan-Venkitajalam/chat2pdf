@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { chatgptExport, claudeExport } from './sample-export.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const EXT = join(ROOT, '.output', 'chrome-mv3');
@@ -135,6 +136,50 @@ const popupMany = await popupShot('popup-many', {
     for (const i of [0, 1, 2, 3]) await p.check(`#chats-list input[value="00000000-0000-4000-8000-00000000000${i}"]`);
   },
 });
+// The data export page, searching a small sample history.
+const told = [
+  [
+    'Sourdough that does not spread',
+    'My loaf comes out flat. Why?',
+    'Most often the dough holds too much water for the flour. Try 5% less water and a longer cold proof.',
+    3,
+  ],
+  ['Watering plan for the balcony', 'How often should I water tomatoes in pots?', 'Deeply, once a day in summer. Let the water run out of the pot.', 41],
+  ['Fixing a leaky tap', 'The kitchen tap drips after closing.', 'Turn off the water under the sink first, then replace the washer.', 88],
+  [
+    'Marathon plan, 16 weeks',
+    'I run 25 km a week. Can I finish a marathon in spring?',
+    'Yes. Build slowly, and practise drinking water and eating on long runs.',
+    120,
+  ],
+  [
+    'Kyoto in four days',
+    'Plan four days in Kyoto with one slow morning.',
+    'Start at Nanzen-ji and follow the canal. The water is at its clearest before nine.',
+    205,
+  ],
+  ['Physics: why is the sea blue?', 'Explain it to a ten-year-old.', 'Water swallows red light first, so what comes back to your eyes is mostly blue.', 260],
+  ['Camping list for two nights', 'We have a small car and one tent.', 'Pack light: 4 litres of water each per day is the heaviest thing you will carry.', 341],
+  ['Watercolour basics', 'What paper should a beginner buy?', 'Cotton paper, 300 gsm. Cheaper paper buckles as soon as water touches it.', 420],
+  ['Rent letter to the landlord', 'The boiler broke twice this winter.', 'Keep it factual: the dates without hot water, and what you are asking for.', 498],
+  ['Aquarium for a first timer', 'Is 60 litres enough for small fish?', 'It is. Let the water cycle for four weeks before the fish move in.', 610],
+];
+const history = await ctx.newPage();
+await history.emulateMedia({ colorScheme: 'light' });
+await history.setViewportSize({ width: 1120, height: 760 });
+await history.goto(`chrome-extension://${extId}/archive.html`);
+const asFile = (name, bytes) => ({ name, mimeType: 'application/zip', buffer: Buffer.from(bytes) });
+await history.setInputFiles('#file', [asFile('chatgpt.zip', chatgptExport(0, told)), asFile('claude.zip', claudeExport())]);
+await history.waitForSelector('#list li');
+await history.fill('#search', 'water');
+await history.waitForTimeout(500);
+for (const i of [0, 1, 4]) await history.locator('#list input').nth(i).check();
+const historyCdp = await ctx.newCDPSession(history);
+await historyCdp.send('Emulation.setDeviceMetricsOverride', { width: 1120, height: 760, deviceScaleFactor: 2, mobile: false });
+await history.mouse.move(0, 0);
+await history.waitForTimeout(300);
+const historyShot = join(tmp, 'history.png');
+await history.screenshot({ path: historyShot });
 await ctx.close();
 
 // ---- slides -------------------------------------------------------------------
@@ -234,6 +279,13 @@ const slides = {
       <img class="paper" src="${url(word[0])}" style="left:850px;top:110px;width:330px;transform:rotate(1deg)">
       <img class="paper" src="${url(light[0])}" style="left:790px;top:80px;width:340px;transform:rotate(-3deg)">
       <img class="popup" src="${url(popupMany)}" style="left:610px;top:150px;width:330px">`,
+  },
+  'feature-history': {
+    w: 1280,
+    h: 800,
+    html: `<div class="copy" style="left:60px;top:64px;width:1160px;text-align:center"><p class="eyebrow">Your data export</p><h1 style="font-size:50px">Search everything you ever asked.</h1>
+      <p class="sub" style="margin-top:14px">Open the file ChatGPT or Claude emails you. Read any chat, or export the ones you want to keep.</p></div>
+      <img class="popup" src="${url(historyShot)}" style="left:140px;top:262px;width:1000px">`,
   },
   'promo-small-440x280': {
     w: 440,
