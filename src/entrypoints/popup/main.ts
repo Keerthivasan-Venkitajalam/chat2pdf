@@ -1,5 +1,6 @@
 import { adapterFor } from '@/adapters';
 import { siteIcon, svgDataUrl } from '@/brand';
+import { giveConsent, hasConsent } from '@/consent';
 import type { RuntimeMessage } from '@/messaging';
 import { FONTS, normaliseReading, PROFILES, TINTS, wordAnchorRuns, type Profile, type ReadingOptions } from '@/model/reading';
 import { FORMATS, storedOptions } from '@/model/stored-options';
@@ -502,4 +503,19 @@ browser.runtime.onMessage.addListener((raw) => {
   return false;
 });
 
-init().catch((e) => showStatus(String(e?.message ?? e), undefined, 'error'));
+const start = () => init().catch((e) => showStatus(String(e?.message ?? e), undefined, 'error'));
+const consent = document.querySelector<HTMLElement>('#consent')!;
+
+// Nothing is read before the first yes.
+hasConsent().then((agreed) => {
+  if (agreed) return start();
+  consent.hidden = false;
+  document.body.classList.add('asking');
+  consent.querySelector('button')!.addEventListener('click', async () => {
+    await giveConsent();
+    consent.hidden = true;
+    document.body.classList.remove('asking');
+    await start();
+    button.focus();
+  });
+});

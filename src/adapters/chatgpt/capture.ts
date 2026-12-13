@@ -80,7 +80,7 @@ async function downloadPointer(pointer: string, conversationId: string, viaExten
 
 export const chatgpt: SiteAdapter = {
   source: 'chatgpt',
-  hosts: ['chatgpt.com', 'chat.openai.com'],
+  hosts: ['chatgpt.com'],
   conversationId: (url) => conversationIdFromUrl(url.pathname),
   async capture(url, onProgress, viaExtension) {
     const id = conversationIdFromUrl(url.pathname);

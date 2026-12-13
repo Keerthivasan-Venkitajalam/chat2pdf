@@ -164,10 +164,35 @@ try {
   const tabId = await tabOf('https://chatgpt.com/*');
   check(typeof tabId === 'number', 'found the ChatGPT tab');
 
+  // Nothing is read before the person agrees, whichever way an export is started.
+  const asked = await sw.evaluate(async (id) => {
+    const ask = (message) => chrome.tabs.sendMessage(id, message);
+    const options = { format: 'pdf' };
+    return {
+      ping: await ask({ type: 'c2p:ping' }),
+      refused: await Promise.all([
+        ask({ type: 'c2p:start', options }),
+        ask({ type: 'c2p:outline' }),
+        ask({ type: 'c2p:list' }),
+        ask({ type: 'c2p:start-batch', options, chats: [] }),
+        self.c2pExportTab(id),
+      ]),
+    };
+  }, tabId);
+  check(
+    asked.ping.conversation && asked.refused.every((r) => r.ok === false && r.error.includes('agree')) && !seen.auth && !seen.conversation,
+    `before consent, every way to read a chat is refused and the site is not contacted (${asked.refused.filter((r) => !r.ok).length} of ${asked.refused.length})`,
+  );
   const popup = await ctx.newPage();
   await popup.setViewportSize({ width: 360, height: 600 });
   const openPopup = async (id) => {
     await popup.goto(`chrome-extension://${extId}/popup.html?tab=${id}`);
+    await popup.locator('#agree:visible, #export:not([disabled]):visible').first().waitFor({ timeout: 15_000 });
+    if (await popup.isVisible('#agree')) {
+      check(!(await popup.isVisible('#export')) && !(await popup.textContent('#chat'))?.includes('Softmax'), 'the first popup only explains and asks');
+      await popup.screenshot({ path: join(OUT, 'e2e-consent.png') });
+      await popup.click('#agree');
+    }
     await popup.waitForSelector('#export:not([disabled])', { timeout: 15_000 });
   };
   await openPopup(tabId);
