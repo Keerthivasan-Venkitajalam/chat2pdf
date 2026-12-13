@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Chat2PDF: AI chats, typeset as real documents</title>
+<meta name="description" content="Turn ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats into typeset PDFs, Word documents and web pages. Free, open source, and everything happens on your device.">
+<meta property="og:title" content="Chat2PDF">
+<meta property="og:description" content="AI chats, typeset as real documents. Free, open source, on your device.">
+<meta property="og:type" content="website">
+<link rel="icon" href="app/icon/32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <a class="home" href="./"><img src="app/icon/48.png" alt="" width="28" height="28">Chat2PDF</a>
+  <a href="app/">Web version</a>
+  <a href="{{REPO}}">GitHub</a>
+</nav>
+
+<main>
+<section class="hero">
+  <div>
+    <h1>AI chats, typeset as real documents.</h1>
+    <p>Chat2PDF turns a whole conversation into a PDF, a Word file or a web page you would be happy to hand in, print or keep.</p>
+    <div class="buttons">
+      <a class="btn main" href="app/">Open your chat history</a>
+      {{BUTTONS}}
+    </div>
+    <p class="small">Free and open source. Your chats never leave your device.</p>
+  </div>
+  <div class="papers">
+    <img src="img/dark.jpg" alt="A page of an exported PDF in the dark theme" width="900" height="1273">
+    <img src="img/pdf-2.jpg" alt="A PDF page with a table, code and citations" width="900" height="1273">
+    <img src="img/pdf-1.jpg" alt="The first page of a PDF about softmax, with typeset equations" width="900" height="1273">
+  </div>
+</section>
+
+<section class="wide">
+  <div class="words">
+    <h2>Search everything you ever asked</h2>
+    <p>ChatGPT and Claude will email you a file with every chat you have had. Open it in the web version to search every message, read any chat, and export the ones worth keeping. It works in any modern browser, with nothing to install.</p>
+    <a class="btn main" href="app/">Try it with sample chats</a>
+  </div>
+  <img class="screen" src="img/history.jpg" alt="Searching a chat history for the word water: ten chats match, three are selected for export" width="1800" height="1221" loading="lazy">
+</section>
+
+<section class="reader">
+  <div class="words">
+    <h2>Easier to read, if you need it</h2>
+    <p>Presets for dyslexia, ADHD, low vision and visual stress change the font, spacing and page colour, in the PDF and in Word. They follow published guidance. Pick one:</p>
+    <div class="picks" id="picks"></div>
+  </div>
+  <div class="page" id="page">
+    <b>ChatGPT</b>
+    <p>Tokens refill at a steady rate, so a short burst is fine but a long one is not. This is <em>important</em>: keep the bucket small, and tell people how long they have to wait.</p>
+    <p>A bucket of ten that refills twice a second lets someone click quickly a few times, then slows them down gently.</p>
+  </div>
+</section>
+
+<section>
+  <h2>One click, in six formats</h2>
+  <p class="sub">The extension adds an export button to ChatGPT and Claude, and to Gemini, Perplexity, Grok and DeepSeek as experiments.</p>
+  <table>
+    <tr><th>PDF</th><td>Typeset by Typst, not printed from the screen: real equations, coloured code, a bookmark for every message, and tags for screen readers.</td></tr>
+    <tr><th>Word</th><td>Native headings and tables, and equations you can edit.</td></tr>
+    <tr><th>Web page</th><td>One file that works offline, with a contents list and copy buttons.</td></tr>
+    <tr><th>Markdown</th><td>Ready for Obsidian or GitHub, with the images beside it.</td></tr>
+    <tr><th>JSON and text</th><td>For scripts, search and archives.</td></tr>
+  </table>
+</section>
+
+<section class="private">
+  <h2>There is no server</h2>
+  <p>No account, no analytics, no upload. The typesetter runs inside your browser. The only thing it ever fetches is a font file, when a chat uses a script such as Tamil or Chinese that the built-in fonts lack. All of it is <a href="{{REPO}}">open source</a>, so you can check.</p>
+</section>
+</main>
+
+<footer>
+  <p><a href="privacy.html">Privacy policy</a> <a href="{{REPO}}">Source code</a> <a href="{{REPO}}/issues">Report a problem</a> <a href="app/licenses.txt">Licences</a></p>
+  <p>Chat2PDF {{VERSION}}, MIT licensed. It is an independent project, not affiliated with or endorsed by OpenAI, Anthropic, Google, Perplexity, xAI or DeepSeek. Their names and logos belong to them.</p>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>

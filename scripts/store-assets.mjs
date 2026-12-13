@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { chatgptExport, claudeExport } from './sample-export.mjs';
+import { chatgptExport, claudeExport, SAMPLE_CHATS } from './sample-export.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const EXT = join(ROOT, '.output', 'chrome-mv3');
@@ -96,6 +96,7 @@ await ctx.route('https://chatgpt.com/**', (route) => {
 let [sw] = ctx.serviceWorkers();
 sw ??= await ctx.waitForEvent('serviceworker');
 const extId = new URL(sw.url()).host;
+await sw.evaluate(() => chrome.storage.local.set({ consent: 1 })); // as after the first-run question
 const chat = await ctx.newPage();
 await chat.goto(`https://chatgpt.com/c/${CONV_ID}`);
 await chat.waitForTimeout(800);
@@ -137,39 +138,12 @@ const popupMany = await popupShot('popup-many', {
   },
 });
 // The data export page, searching a small sample history.
-const told = [
-  [
-    'Sourdough that does not spread',
-    'My loaf comes out flat. Why?',
-    'Most often the dough holds too much water for the flour. Try 5% less water and a longer cold proof.',
-    3,
-  ],
-  ['Watering plan for the balcony', 'How often should I water tomatoes in pots?', 'Deeply, once a day in summer. Let the water run out of the pot.', 41],
-  ['Fixing a leaky tap', 'The kitchen tap drips after closing.', 'Turn off the water under the sink first, then replace the washer.', 88],
-  [
-    'Marathon plan, 16 weeks',
-    'I run 25 km a week. Can I finish a marathon in spring?',
-    'Yes. Build slowly, and practise drinking water and eating on long runs.',
-    120,
-  ],
-  [
-    'Kyoto in four days',
-    'Plan four days in Kyoto with one slow morning.',
-    'Start at Nanzen-ji and follow the canal. The water is at its clearest before nine.',
-    205,
-  ],
-  ['Physics: why is the sea blue?', 'Explain it to a ten-year-old.', 'Water swallows red light first, so what comes back to your eyes is mostly blue.', 260],
-  ['Camping list for two nights', 'We have a small car and one tent.', 'Pack light: 4 litres of water each per day is the heaviest thing you will carry.', 341],
-  ['Watercolour basics', 'What paper should a beginner buy?', 'Cotton paper, 300 gsm. Cheaper paper buckles as soon as water touches it.', 420],
-  ['Rent letter to the landlord', 'The boiler broke twice this winter.', 'Keep it factual: the dates without hot water, and what you are asking for.', 498],
-  ['Aquarium for a first timer', 'Is 60 litres enough for small fish?', 'It is. Let the water cycle for four weeks before the fish move in.', 610],
-];
 const history = await ctx.newPage();
 await history.emulateMedia({ colorScheme: 'light' });
 await history.setViewportSize({ width: 1120, height: 760 });
 await history.goto(`chrome-extension://${extId}/archive.html`);
 const asFile = (name, bytes) => ({ name, mimeType: 'application/zip', buffer: Buffer.from(bytes) });
-await history.setInputFiles('#file', [asFile('chatgpt.zip', chatgptExport(0, told)), asFile('claude.zip', claudeExport())]);
+await history.setInputFiles('#file', [asFile('chatgpt.zip', chatgptExport(0, SAMPLE_CHATS)), asFile('claude.zip', claudeExport())]);
 await history.waitForSelector('#list li');
 await history.fill('#search', 'water');
 await history.waitForTimeout(500);
@@ -180,6 +154,22 @@ await history.mouse.move(0, 0);
 await history.waitForTimeout(300);
 const historyShot = join(tmp, 'history.png');
 await history.screenshot({ path: historyShot });
+
+// ---- pictures for the website -------------------------------------------------
+const SITE = join(ROOT, 'site', 'img');
+mkdirSync(SITE, { recursive: true });
+const pictures = { 'pdf-1': light[0], 'pdf-2': light[1], word: word[0], dyslexia, dark: dark[0], popup: popupLight, history: historyShot };
+const frame = await ctx.newPage();
+for (const [name, file] of Object.entries(pictures)) {
+  const bytes = readFileSync(file);
+  // Width and height are in the PNG header.
+  const [w, h] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  const width = Math.min(w, name === 'history' ? 1800 : name === 'popup' ? 720 : 900);
+  await frame.setViewportSize({ width, height: Math.round((h * width) / w) });
+  await frame.setContent(`<body style="margin:0"><img style="display:block;width:100%" src="data:image/png;base64,${bytes.toString('base64')}"></body>`);
+  await frame.locator('img').evaluate((img) => img.decode());
+  await frame.screenshot({ path: join(SITE, `${name}.jpg`), type: 'jpeg', quality: 84 });
+}
 await ctx.close();
 
 // ---- slides -------------------------------------------------------------------
