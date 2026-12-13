@@ -71,6 +71,15 @@ export interface Asset {
   error?: string;
 }
 
+/** A chat as a site's history lists it, for choosing several to export. */
+export interface ChatSummary {
+  id: string;
+  title: string;
+  url: string;
+  /** ISO time of the last change, when the site says. */
+  updated?: string;
+}
+
 export type Format = 'pdf' | 'docx' | 'html' | 'markdown' | 'json' | 'txt';
 
 export interface ExportOptions {

@@ -1,4 +1,4 @@
-import { CaptureError, downloadAssets, pageFetch, type ExtensionFetch, type SiteAdapter } from '../types';
+import { CaptureError, downloadAssets, LIST_PAGE, pageFetch, RateLimitError, type ExtensionFetch, type SiteAdapter } from '../types';
 import { parseConversation, pointerId, type ApiConversation } from './parse';
 
 // Runs in the content script on chatgpt.com, so requests are same-origin and
@@ -35,7 +35,7 @@ async function api<T>(path: string): Promise<T> {
   });
   if (res.status === 404) throw new CaptureError('This conversation was not found. It may be in another workspace or deleted.');
   if (res.status === 401 || res.status === 403) throw new CaptureError('ChatGPT refused access to this conversation. Try reloading the page.');
-  if (res.status === 429) throw new CaptureError('ChatGPT is rate-limiting requests. Wait a minute and try again.');
+  if (res.status === 429) throw new RateLimitError('ChatGPT is rate-limiting requests. Wait a minute and try again.');
   if (!res.ok) throw new CaptureError(`ChatGPT returned HTTP ${res.status} for this conversation.`);
   return res.json() as Promise<T>;
 }
@@ -89,5 +89,28 @@ export const chatgpt: SiteAdapter = {
     const conv = parseConversation(await api<ApiConversation>(`/conversation/${id}`), `https://chatgpt.com/c/${id}`);
     await downloadAssets(conv, onProgress, (pointer) => downloadPointer(pointer, id, viaExtension));
     return conv;
+  },
+  async list(cursor) {
+    const offset = Number(cursor ?? 0);
+    const page = await api<{
+      items?: Array<{ id: string; title?: string | null; update_time?: string | number; create_time?: string | number }>;
+      total?: number;
+    }>(`/conversations?offset=${offset}&limit=${LIST_PAGE}&order=updated`);
+    const items = page.items ?? [];
+    const time = (t?: string | number) => {
+      const d = new Date(typeof t === 'number' ? t * 1000 : (t ?? Number.NaN));
+      return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+    };
+    const end = offset + items.length;
+    return {
+      chats: items.map((c) => ({
+        id: c.id,
+        title: c.title?.trim() || 'Untitled chat',
+        url: `https://chatgpt.com/c/${c.id}`,
+        updated: time(c.update_time ?? c.create_time),
+      })),
+      // `total` can be missing or capped; a full page means there may be more.
+      next: items.length === LIST_PAGE && end !== page.total ? String(end) : undefined,
+    };
   },
 };

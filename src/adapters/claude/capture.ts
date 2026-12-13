@@ -1,4 +1,4 @@
-import { CaptureError, downloadAssets, pageFetch, type SiteAdapter } from '../types';
+import { CaptureError, downloadAssets, LIST_PAGE, pageFetch, RateLimitError, type SiteAdapter } from '../types';
 import { parseClaude, type ClaudeConversation } from './parse';
 
 // Runs on claude.ai. Requests are same-origin and authenticated by the user's
@@ -15,7 +15,7 @@ async function getJson<T>(path: string): Promise<T> {
   const res = await pageFetch(path, { credentials: 'include', headers: { accept: 'application/json' } });
   if (res.status === 401 || res.status === 403) throw new CaptureError('Claude refused the request. Are you signed in to claude.ai in this tab?');
   if (res.status === 404) throw new CaptureError('This conversation was not found in your Claude organisation.');
-  if (res.status === 429) throw new CaptureError('Claude is rate-limiting requests. Wait a minute and try again.');
+  if (res.status === 429) throw new RateLimitError('Claude is rate-limiting requests. Wait a minute and try again.');
   if (!res.ok) throw new CaptureError(`claude.ai returned HTTP ${res.status}.`);
   return res.json() as Promise<T>;
 }
@@ -47,5 +47,17 @@ export const claude: SiteAdapter = {
       return { data: new Uint8Array(await res.arrayBuffer()), mimeType: res.headers.get('content-type')?.split(';')[0] ?? '' };
     });
     return conv;
+  },
+  async list(cursor) {
+    const offset = Number(cursor ?? 0);
+    const org = await organisationId();
+    const items = await getJson<Array<{ uuid: string; name?: string; updated_at?: string }>>(
+      `/api/organizations/${org}/chat_conversations?limit=${LIST_PAGE}&offset=${offset}`,
+    );
+    return {
+      chats: items.map((c) => ({ id: c.uuid, title: c.name?.trim() || 'Untitled chat', url: `https://claude.ai/chat/${c.uuid}`, updated: c.updated_at })),
+      // Exactly a full page means there may be more; a longer answer is the whole history at once.
+      next: items.length === LIST_PAGE ? String(offset + items.length) : undefined,
+    };
   },
 };

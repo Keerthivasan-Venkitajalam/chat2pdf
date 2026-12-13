@@ -16,6 +16,19 @@
         </div>
       </header>
 
+      <fieldset class="segmented two" id="scope" aria-label="What to export" hidden>
+        <label><input type="radio" name="scope" value="this" checked /><span>This chat</span></label>
+        <label><input type="radio" name="scope" value="many" /><span>Several chats</span></label>
+      </fieldset>
+      <div class="group" id="chats" hidden>
+        <input type="search" id="chats-search" placeholder="Search titles" aria-label="Search chat titles" autocomplete="off" spellcheck="false" />
+        <div class="picker">
+          <div class="picker-bar"><span id="chats-count"></span><button type="button" class="link" data-chats="all">Select all</button><button type="button" class="link" data-chats="none">Clear</button></div>
+          <ul id="chats-list" aria-label="Chats to export"></ul>
+          <button type="button" class="link more" id="chats-more" hidden>Load older chats</button>
+        </div>
+      </div>
+
       <div role="radiogroup" aria-label="Format">
         <fieldset class="segmented four">
           <label><input type="radio" name="format" value="pdf" checked /><span>PDF</span></label>
@@ -113,7 +126,7 @@
 
       <h2>Include</h2>
       <div class="group">
-        <label class="row">
+        <label class="row one-chat">
           <span>Messages</span>
           <select name="messages">
             <option value="all">All messages</option>

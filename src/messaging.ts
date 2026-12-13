@@ -1,4 +1,5 @@
-import type { Conversation, ExportOptions } from './model/types';
+import type { Skipped } from './export/batch';
+import type { ChatSummary, Conversation, ExportOptions } from './model/types';
 
 // Message flow for one export:
 //   popup ──start──▶ content script (captures on the chat site)
@@ -6,6 +7,9 @@ import type { Conversation, ExportOptions } from './model/types';
 //   content ══port "c2p-export"══▶ engine (offscreen document, or the Firefox/Safari background page)
 //   engine ──download──▶ background (chrome.downloads), or the file goes back to the page
 //   content & offscreen ──progress──▶ popup (if open)
+//
+// Several chats at once use the same port: each chat is sent with its `chat` summary, the
+// engine keeps the finished files and answers "collected", and "finish" saves them as one ZIP.
 
 export const EXPORT_PORT = 'c2p-export';
 
@@ -14,6 +18,11 @@ export type RuntimeMessage =
   | { type: 'c2p:start'; options: ExportOptions }
   /** Captures the conversation and lists its messages (for choosing which to export). */
   | { type: 'c2p:outline' }
+  /** A page of the user's chats on this site, most recent first. */
+  | { type: 'c2p:list'; cursor?: string }
+  | { type: 'c2p:start-batch'; options: ExportOptions; chats: ChatSummary[] }
+  /** Ends a batch after the current chat and saves what is done. */
+  | { type: 'c2p:stop' }
   | { type: 'c2p:ensure-engine' }
   | { type: 'c2p:download'; url: string; filename: string }
   | { type: 'c2p:fetch-binary'; url: string }
@@ -21,15 +30,19 @@ export type RuntimeMessage =
 
 /** Port messages from the content script to the engine. Asset bytes travel as base64 chunks. */
 export type PortIn =
-  | { kind: 'begin'; jobId: string; options: ExportOptions; conversation: Conversation }
+  | { kind: 'begin'; jobId: string; options: ExportOptions; conversation: Conversation; chat?: ChatSummary }
   | { kind: 'asset'; id: string; mimeType: string; b64: string; last: boolean }
-  | { kind: 'end' };
+  | { kind: 'end' }
+  | { kind: 'finish'; site: string; skipped: Skipped[] };
 
 export type PortOut =
   | { kind: 'progress'; message: string; fraction?: number }
   /** The finished file, when the engine cannot save it itself (no downloads API). */
   | { kind: 'file'; filename: string; mimeType: string; b64: string; last: boolean }
+  /** A chat of a batch is finished and kept for the ZIP. */
+  | { kind: 'collected' }
   | { kind: 'done'; filename: string; notes: string[] }
+  /** The export failed. In a batch, only this chat did. */
   | { kind: 'error'; message: string };
 
 const CHUNK = 8 * 1024 * 1024;

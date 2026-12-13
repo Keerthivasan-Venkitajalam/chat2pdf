@@ -71,6 +71,24 @@ await ctx.route('https://chatgpt.com/**', (route) => {
   const u = new URL(route.request().url());
   if (u.pathname === '/api/auth/session') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"accessToken":"t"}' });
   if (u.pathname === `/backend-api/conversation/${CONV_ID}`) return route.fulfill({ status: 200, contentType: 'application/json', body: fixture });
+  if (u.pathname === '/backend-api/conversations') {
+    const titles = [
+      TITLE,
+      'Token bucket rate limiter',
+      'Kalman filter intuition',
+      'Prime sieve in Python',
+      'Trip plan: Kyoto in spring',
+      'Cover letter, second draft',
+      'Why is my Docker build slow?',
+      'Recipe ideas for Sunday',
+    ];
+    const items = titles.map((title, i) => ({
+      id: `00000000-0000-4000-8000-00000000000${i}`,
+      title,
+      update_time: new Date(Date.UTC(2026, 11, 12 - i, 9)).toISOString(),
+    }));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, total: items.length }) });
+  }
   if (u.pathname.startsWith('/backend-api/')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
   return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><title>${TITLE} - ChatGPT</title><body></body>` });
 });
@@ -109,6 +127,14 @@ const popupReading = await popupShot('popup-reading', {
     await p.evaluate(() => document.querySelector('#reading-title').scrollIntoView());
   },
 });
+const popupMany = await popupShot('popup-many', {
+  height: 640,
+  prepare: async (p) => {
+    await p.click('label:has(input[value="many"])');
+    await p.waitForSelector('#chats-list li[data-title]');
+    for (const i of [0, 1, 2, 3]) await p.check(`#chats-list input[value="00000000-0000-4000-8000-00000000000${i}"]`);
+  },
+});
 await ctx.close();
 
 // ---- slides -------------------------------------------------------------------
@@ -132,7 +158,7 @@ body { width: var(--w); height: var(--h); overflow: hidden; position: relative; 
 body.dark { color: #f5f5f7; background: radial-gradient(1000px 700px at 0% 0%, #0d2a20 0%, transparent 55%), radial-gradient(900px 700px at 100% 100%, #111a33 0%, transparent 60%), #000; }
 .eyebrow { font: 600 17px/1 Inter, sans-serif; color: #0e9f6e; letter-spacing: 0; margin: 0 0 16px; }
 body.dark .eyebrow { color: #19c37d; }
-h1 { font: 700 58px/1.04 "Inter Tight", sans-serif; letter-spacing: -0.035em; margin: 0; }
+h1 { font: 700 58px/1.04 "Inter Tight", sans-serif; letter-spacing: -0.035em; margin: 0; text-wrap: balance; }
 p.sub { font: 400 21px/1.42 Inter, sans-serif; color: #6e6e73; margin: 20px 0 0; letter-spacing: -0.012em; }
 body.dark p.sub { color: #a1a1a6; }
 .copy { position: absolute; left: 80px; top: 92px; width: 500px; }
@@ -198,6 +224,16 @@ const slides = {
       <img class="paper" src="${url(dark[1])}" style="left:560px;top:110px;width:440px;transform:rotate(-2deg)">
       <img class="paper" src="${url(dark[0])}" style="left:760px;top:60px;width:450px">
       <img class="popup" src="${url(popupDark)}" style="left:470px;top:440px;width:250px">`,
+  },
+  'feature-several-chats': {
+    w: 1280,
+    h: 800,
+    html: `<div class="copy" style="width:470px"><p class="eyebrow">Several chats</p><h1>Your history, in one file.</h1>
+      <p class="sub">Search your ChatGPT or Claude chats, tick the ones you want and get a single ZIP: every chat typeset, dated and linked from an index page.</p></div>
+      <img class="paper" src="${url(dyslexia)}" style="left:900px;top:150px;width:330px;transform:rotate(5deg)">
+      <img class="paper" src="${url(word[0])}" style="left:850px;top:110px;width:330px;transform:rotate(1deg)">
+      <img class="paper" src="${url(light[0])}" style="left:790px;top:80px;width:340px;transform:rotate(-3deg)">
+      <img class="popup" src="${url(popupMany)}" style="left:610px;top:150px;width:330px">`,
   },
   'promo-small-440x280': {
     w: 440,

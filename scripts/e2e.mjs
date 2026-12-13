@@ -16,6 +16,9 @@ const EXT = join(ROOT, '.output', 'chrome-mv3');
 const OUT = join(ROOT, 'out');
 const CONV_ID = '68ee1d2a-1111-4c2b-9a77-0f0f0f0f0f0f';
 const CLAUDE_ID = '4b7c2a10-5d6e-4f80-9a1b-2c3d4e5f6a7b';
+const CHAT_B = '68ee1d2a-2222-4c2b-9a77-0f0f0f0f0f0f';
+const CHAT_GONE = '68ee1d2a-3333-4c2b-9a77-0f0f0f0f0f0f';
+const CHAT_OLD = '68ee1d2a-4444-4c2b-9a77-0f0f0f0f0f0f';
 const fixture = readFileSync(join(ROOT, 'tests', 'fixtures', 'chatgpt-conversation.json'), 'utf8');
 const claudeFixture = readFileSync(join(ROOT, 'tests', 'fixtures', 'claude-conversation.json'), 'utf8');
 const GROK_ID = '0b6f3c2e-8a41-4d0e-9f7b-5c1a2d3e4f50';
@@ -99,6 +102,27 @@ await ctx.route('https://chatgpt.com/**', async (route) => {
   if (url.pathname.startsWith('/backend-api/')) {
     if (route.request().headers().authorization !== 'Bearer test-token') return json({ detail: 'unauthorized' }, 401);
     seen.auth++;
+    // History for "Several chats": two good chats, one deleted since, newest first.
+    if (url.pathname === '/backend-api/conversations') {
+      seen.list = (seen.list ?? 0) + 1;
+      const offset = Number(url.searchParams.get('offset'));
+      const chat = (id, title, day) => ({ id, title, update_time: `2026-12-${day}T09:00:00.000000Z` });
+      const items = [
+        chat(CONV_ID, 'Softmax, charts and a quick literature check', '12'),
+        chat(CHAT_B, 'Softmax: follow-up / notes?', '11'),
+        chat(CHAT_GONE, 'Deleted chat', '10'),
+      ];
+      for (let i = 0; i < 47; i++) items.push(chat(`00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, `Older chat ${i + 1}`, '01'));
+      return json({ items: offset ? [chat(CHAT_OLD, 'Oldest chat of all', '01')] : items, total: 51, limit: 50, offset });
+    }
+    if (url.pathname === `/backend-api/conversation/${CHAT_B}` || url.pathname === `/backend-api/conversation/${CHAT_OLD}`) {
+      // The first read of chat B is rate-limited, as ChatGPT does under load.
+      if (url.pathname.endsWith(CHAT_B) && !seen.limited) {
+        seen.limited = 1;
+        return json({ detail: 'Too many requests' }, 429);
+      }
+      return json({ ...JSON.parse(fixture), title: url.pathname.endsWith(CHAT_B) ? 'Softmax: follow-up / notes?' : 'Oldest chat of all' });
+    }
     if (url.pathname === `/backend-api/conversation/${CONV_ID}`) {
       seen.conversation++;
       return route.fulfill({ status: 200, contentType: 'application/json', body: fixture });
@@ -407,13 +431,103 @@ try {
   check(seen.deepseek >= 2, `mock DeepSeek API was used (×${seen.deepseek})`);
   await dsPage.close();
 
-  // Not a conversation page: the popup should say so and keep Export disabled.
+  // Not a conversation page: no single chat to export, but the history can be.
   await page.goto('https://chatgpt.com/');
   await page.waitForTimeout(500);
   await popup.goto(`chrome-extension://${extId}/popup.html?tab=${tabId}`);
   for (let i = 0; i < 50 && (await popup.textContent('#chat'))?.includes('Looking'); i++) await popup.waitForTimeout(100);
-  check((await popup.textContent('#chat'))?.includes('Open a ChatGPT conversation'), 'home page is rejected politely');
-  check(await popup.isDisabled('#export'), 'Export disabled off-conversation');
+  check((await popup.textContent('#chat'))?.includes('Pick chats below'), 'home page offers several chats instead');
+  check(await popup.isDisabled('input[name="scope"][value="this"]'), '"This chat" is off on the home page');
+  await popup.waitForSelector('#chats-list li[data-title]');
+  check(await popup.isDisabled('#export'), 'Export disabled until a chat is picked');
+  const rows = () => popup.$$eval('#chats-list li[data-title]:not([hidden])', (els) => els.length);
+  check((await rows()) === 50, 'first page of the history is listed');
+  await popup.click('#chats-more');
+  await popup.waitForSelector(`#chats-list input[value="${CHAT_OLD}"]`);
+  check((await rows()) === 51 && !(await popup.isVisible('#chats-more')), 'older chats load, and the end is recognised');
+  await popup.fill('#chats-search', 'OLDER chat 4');
+  // Words match separately: 4, 14, 24, 34 and 40 to 47.
+  check((await rows()) === 12, `search narrows the list (${await rows()})`);
+  await popup.fill('#chats-search', '');
+  for (const id of [CHAT_OLD, CHAT_GONE, CHAT_B, CONV_ID]) await popup.check(`#chats-list input[value="${id}"]`);
+  await popup.setViewportSize({ width: 360, height: 760 });
+  check((await popup.textContent('#export')) === 'Export 4 Chats', 'button counts the chats');
+  await popup.screenshot({ path: join(OUT, 'e2e-popup-several.png') });
+
+  // The export bar must cover whatever scrolls under it (the format labels once showed through).
+  // A short window puts the Appearance and Paper controls right beneath it.
+  await popup.setViewportSize({ width: 360, height: 620 });
+  const covered = await popup.evaluate(() => {
+    const dock = document.querySelector('.dock').getBoundingClientRect();
+    return [...document.querySelectorAll('.segmented label')]
+      .filter((l) => l.checkVisibility())
+      .map((l) => ({ name: l.textContent.trim(), r: l.getBoundingClientRect() }))
+      .map(({ name, r }) => ({ name, x: r.left + r.width / 2, y: r.top + r.height / 2 }))
+      .filter(({ y }) => y > dock.top && y < dock.bottom)
+      .map(({ name, x, y }) => ({ name, through: !document.elementFromPoint(x, y)?.closest('.dock') }));
+  });
+  const through = covered.filter((c) => c.through).map((c) => c.name);
+  check(covered.length > 0 && !through.length, `export bar covers the controls under it (${through.join(', ') || covered.map((c) => c.name).join(', ')})`);
+  await popup.setViewportSize({ width: 360, height: 760 });
+
+  const runBatch = async (during) => {
+    const since = Date.now();
+    await popup.click('#export');
+    const messages = new Set();
+    let state;
+    for (let i = 0; i < 1200 && !['done', 'error'].includes(state); i++) {
+      await popup.waitForTimeout(100);
+      messages.add(await popup.textContent('#status .msg'));
+      state = await popup.getAttribute('#status', 'data-state');
+      await during?.([...messages].at(-1));
+    }
+    return { state, messages: [...messages], file: state === 'done' ? await downloadedFile(since) : undefined };
+  };
+  const batch = await runBatch();
+  check(batch.state === 'done', `several chats: ${batch.messages.at(-1)}`);
+  check(
+    batch.messages.some((m) => m.includes('asked to slow down')),
+    'a rate limit is waited out',
+  );
+  if (batch.file) {
+    const files = unzipSync(new Uint8Array(readFileSync(batch.file)));
+    const names = Object.keys(files).sort();
+    check(
+      JSON.stringify(names) ===
+        JSON.stringify([
+          '2026-12-01 Oldest chat of all.pdf',
+          '2026-12-11 Softmax follow-up notes.pdf',
+          '2026-12-12 Softmax, charts and a quick literature check.pdf',
+          'index.html',
+        ]),
+      `ZIP holds the chats and an index (${names.join(', ')})`,
+    );
+    check(
+      names.filter((n) => n.endsWith('.pdf')).every((n) => strFromU8(files[n].subarray(0, 5)) === '%PDF-' && files[n].length > 50_000),
+      'every PDF in the ZIP is complete',
+    );
+    const index = strFromU8(files['index.html']);
+    check(
+      index.includes('Deleted chat') && index.includes('not found') && index.includes('Softmax: follow-up / notes?'),
+      'index lists every chat and why one is missing',
+    );
+    const view = await ctx.newPage();
+    await view.setContent(index);
+    await view.screenshot({ path: join(OUT, 'e2e-batch-index.png') });
+    await view.close();
+  }
+  // Stop after the first chat: what is finished is saved.
+  let pressed = false;
+  const stopped = await runBatch(async (m) => {
+    if (pressed || !m?.startsWith('Chat 2 of')) return;
+    pressed = true;
+    await popup.click('#export');
+  });
+  const kept = stopped.file ? Object.keys(unzipSync(new Uint8Array(readFileSync(stopped.file)))) : [];
+  check(
+    pressed && stopped.state === 'done' && kept.includes('index.html') && kept.length >= 2 && kept.length < 4,
+    `Stop saves what is done (${kept.length - 1} of 4 chats)`,
+  );
 } finally {
   await ctx.close();
   rmSync(tmp, { recursive: true, force: true });
