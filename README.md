@@ -1,4 +1,25 @@
+<div align="center">
+
 # Chat2PDF
+
+### Every AI chat, typeset as a real document
+
+ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to PDF, Word, web pages and Markdown. Free, open source, and everything happens on your device.
+
+[![version](https://img.shields.io/badge/version-0.4.0-blue?style=for-the-badge)](CHANGELOG.md)
+[![license](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Typst](https://img.shields.io/badge/Typst-WASM-239DAD?style=for-the-badge)](https://typst.app)
+[![Chrome](https://img.shields.io/badge/Chrome-MV3-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](#use-it)
+[![Firefox](https://img.shields.io/badge/Firefox-140%2B-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white)](#use-it)
+[![CI](https://img.shields.io/github/actions/workflow/status/Keerthivasan-Venkitajalam/chat2pdf/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/Keerthivasan-Venkitajalam/chat2pdf/actions/workflows/ci.yml)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Keerthivasan-Venkitajalam/chat2pdf)
+
+[Web version](https://keerthivasan-venkitajalam.github.io/chat2pdf/app/) • [Website](https://keerthivasan-venkitajalam.github.io/chat2pdf/) • [Use it](#use-it) • [Formats](#formats) • [Reading comfort](#reading-comfort-dyslexia-adhd-low-vision-visual-stress-autism) • [How it works](#how-it-works) • [Privacy](PRIVACY.md)
+
+</div>
+
+---
 
 <img alt="Chat2PDF: every AI chat, beautifully typeset. The popup next to an exported PDF of a ChatGPT conversation." src="store/screenshot-1-hero.jpg" width="900">
 
