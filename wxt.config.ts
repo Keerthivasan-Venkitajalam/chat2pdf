@@ -4,7 +4,9 @@ import { noEval } from './scripts/no-eval.mjs';
 import { MATCHES } from './src/adapters';
 
 // The Chrome Web Store rejects a package whose description is longer than 132 characters.
-const DESCRIPTION = 'Export ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to typeset PDF, Word, web pages and Markdown, on your device.';
+// Name chat sites sparingly here and in the store listing: the Chrome Web Store rejects a list of
+// product names as keyword spam.
+const DESCRIPTION = 'Turn your AI chat conversations into typeset PDF, Word, web page and Markdown documents, privately on your device.';
 if (DESCRIPTION.length > 132) throw new Error(`The manifest description is ${DESCRIPTION.length} characters; the Chrome Web Store allows 132.`);
 
 const HOSTS = [...MATCHES, 'https://*.oaiusercontent.com/*', 'https://*.googleusercontent.com/*', 'https://assets.grok.com/*'];

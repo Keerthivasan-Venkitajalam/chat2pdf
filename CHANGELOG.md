@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-15
+
+### Changed
+- A shorter extension description that does not list every supported chat site. The Chrome Web Store rejected 0.4.1 for keyword spam because of that list.
+
 ## [0.4.1] - 2026-12-15
 
 ### Changed

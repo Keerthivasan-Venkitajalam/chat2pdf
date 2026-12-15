@@ -23,31 +23,33 @@ All are 24-bit JPEG without transparency, as the Chrome Web Store requires.
 
 **Name:** Chat2PDF
 
-**Short description** (129 of 132 characters):
+**Short description** (114 of 132 characters):
 
-> Export ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to typeset PDF, Word, web pages and Markdown, on your device.
+> Turn your AI chat conversations into typeset PDF, Word, web page and Markdown documents, privately on your device.
 
 **Category:** Productivity (Chrome: Workflow & planning tools)
 
 **Description:**
+
+Name chat sites once. Version 0.4.1 was rejected for keyword spam because the summary and this text each listed all six; keep the list on the website.
 
 > Chat2PDF turns a whole AI conversation into a real document, not a screenshot.
 >
 > • PDF typeset by Typst: vector math, highlighted code, tables, images, citations, a bookmark for every message, page numbers, selectable text and clickable links. Light or dark pages, A4 or Letter. Accessible (PDF/UA-1 tagging).
 > • Word (.docx) with native headings, tables and lists. LaTeX becomes real, editable Word equations.
 > • A self-contained web page, Markdown (with images in a ZIP), JSON or plain text.
-> • Works with ChatGPT and Claude, plus Gemini, Perplexity, Grok and DeepSeek (experimental). Long chats are never cut off: the extension reads the same data the chat page uses.
+> • Works on ChatGPT and Claude, with experimental support for more AI chat sites (listed on the website). Long chats are never cut off: the extension reads the same data the chat page uses.
 > • Reading comfort: presets for dyslexia, ADHD, low vision and visual stress, with a live preview. Choose the font (Lexend, Atkinson Hyperlegible, OpenDyslexic and more), size, spacing and page colour.
 > • Press Alt+Shift+P to export the open chat with your last settings, without opening the popup.
-> • Open the data export that ChatGPT or Claude emails you: search your whole history, read any chat, and export what you want to keep.
-> • Export several chats at once from ChatGPT and Claude: search your history, tick up to 100 chats and get one ZIP with an index page.
+> • Open the data export your chat service emails you: search your whole history, read any chat, and export what you want to keep.
+> • Export several chats at once: search your history, tick up to 100 chats and get one ZIP with an index page.
 > • Pick which messages to export, and whether to include reasoning, tool output and timestamps.
 >
 > Private by design: everything happens on your device. No account, no analytics, no uploads. The only optional network request downloads a font file when a chat uses a script the bundled fonts don't cover (for example Tamil or Chinese), and you can turn it off.
 >
 > Before the first export, Chat2PDF tells you what it reads and asks for your agreement.
 >
-> Open source (MIT). Independent project, not affiliated with or endorsed by OpenAI, Anthropic, Google, Perplexity, xAI or DeepSeek.
+> Open source (MIT). An independent project, not affiliated with or endorsed by any AI company.
 
 ## Single purpose
 
