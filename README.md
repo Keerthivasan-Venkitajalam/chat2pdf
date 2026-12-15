@@ -13,7 +13,7 @@ ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to PDF, Word, web p
 [![Chrome](https://img.shields.io/badge/Chrome-MV3-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](#use-it)
 [![Firefox](https://img.shields.io/badge/Firefox-140%2B-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white)](#use-it)
 [![CI](https://img.shields.io/github/actions/workflow/status/Keerthivasan-Venkitajalam/chat2pdf/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/Keerthivasan-Venkitajalam/chat2pdf/actions/workflows/ci.yml)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Keerthivasan-Venkitajalam/chat2pdf)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-1F6FEB?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik00IDRoMTF2MmgtMTF6TTQgOWgxNnYyaC0xNnpNNCAxNGgxNnYyaC0xNnpNNCAxOWgxMXYyaC0xMXoiLz48L3N2Zz4=&logoColor=white)](https://deepwiki.com/Keerthivasan-Venkitajalam/chat2pdf)
 
 [Web version](https://keerthivasan-venkitajalam.github.io/chat2pdf/app/) • [Website](https://keerthivasan-venkitajalam.github.io/chat2pdf/) • [Use it](#use-it) • [Formats](#formats) • [Reading comfort](#reading-comfort-dyslexia-adhd-low-vision-visual-stress-autism) • [How it works](#how-it-works) • [Privacy](PRIVACY.md)
 
