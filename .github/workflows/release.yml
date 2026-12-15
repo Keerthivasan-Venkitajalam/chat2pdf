@@ -26,6 +26,8 @@ jobs:
           cache: npm
       - name: pandoc (the Word tests read files back with it)
         run: sudo apt-get install -y --no-install-recommends pandoc
+      - name: python-docx (the Word tests open files with it)
+        run: python3 -m pip install --user python-docx
       - run: npm ci
       - name: Fonts (npm packages, plus checksum-pinned CDN files)
         run: npm run fonts
