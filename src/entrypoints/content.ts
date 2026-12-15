@@ -333,10 +333,7 @@ class Toast {
       </style>
       <div class="card" role="status" aria-live="polite">
         <div class="icon" aria-hidden="true">
-          <svg width="36" height="36" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12b886"/><stop offset="1" stop-color="#0b7a63"/></linearGradient></defs>
-            <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#g)"/><path d="M38 22h38l22 22v58a6 6 0 0 1-6 6H38a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6z" fill="#fff"/>
-            <path d="M76 22v16a6 6 0 0 0 6 6h16z" fill="#c7f0e1"/><rect x="44" y="58" width="40" height="7" rx="3.5" fill="#0e9f6e"/>
-            <rect x="44" y="72" width="30" height="7" rx="3.5" fill="#86d9bc"/><rect x="44" y="86" width="36" height="7" rx="3.5" fill="#86d9bc"/></svg>
+          <svg width="36" height="36" viewBox="16 16 96 96"><defs><linearGradient id="c2p-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b885"/><stop offset="0.55" stop-color="#0b8a68"/><stop offset="1" stop-color="#0a4f45"/></linearGradient><linearGradient id="c2p-page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e8f6ef"/></linearGradient><filter id="c2p-lift" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#04261d" flood-opacity="0.35"/></filter></defs><rect x="16" y="16" width="96" height="96" rx="24" fill="url(#c2p-bg)"/><path filter="url(#c2p-lift)" fill="url(#c2p-page)" d="M45 30h26l15 15v38a5 5 0 0 1-5 5H55l-12 11v-11.4a5 5 0 0 1-3-4.6V35a5 5 0 0 1 5-5z"/><path fill="#a8e6cf" d="M71 30v10a5 5 0 0 0 5 5h10z"/><rect x="48" y="51" width="22" height="5.5" rx="2.75" fill="#0b8a68"/><rect x="48" y="61.5" width="30" height="3.8" rx="1.9" fill="#7fcfb2"/><rect x="48" y="68.5" width="27" height="3.8" rx="1.9" fill="#7fcfb2"/><rect x="48" y="75.5" width="18" height="3.8" rx="1.9" fill="#7fcfb2"/></svg>
           <span class="badge"></span>
         </div>
         <div><div class="top">Chat2PDF<button class="stop">Stop</button><button class="x" aria-label="Close">×</button></div><div class="msg"></div></div>

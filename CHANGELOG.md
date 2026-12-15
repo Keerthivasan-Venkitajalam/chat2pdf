@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-15
+
+### Changed
+- A new icon: a typeset page whose corner is a speech-bubble tail. It is also the mark on the progress card.
+
+### Fixed
+- The Chrome Web Store refused the 0.4.0 package: the manifest description was 138 characters, over its limit of 132. It is now 129, and the build fails if it grows past the limit.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

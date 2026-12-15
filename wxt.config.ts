@@ -3,6 +3,10 @@ import { engineFiles } from './scripts/engine-files.mjs';
 import { noEval } from './scripts/no-eval.mjs';
 import { MATCHES } from './src/adapters';
 
+// The Chrome Web Store rejects a package whose description is longer than 132 characters.
+const DESCRIPTION = 'Export ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to typeset PDF, Word, web pages and Markdown, on your device.';
+if (DESCRIPTION.length > 132) throw new Error(`The manifest description is ${DESCRIPTION.length} characters; the Chrome Web Store allows 132.`);
+
 const HOSTS = [...MATCHES, 'https://*.oaiusercontent.com/*', 'https://*.googleusercontent.com/*', 'https://assets.grok.com/*'];
 
 // https://wxt.dev/api/config.html
@@ -22,7 +26,7 @@ export default defineConfig({
     return {
       name: 'Chat2PDF – AI chats to PDF, Word & Markdown',
       short_name: 'Chat2PDF',
-      description: 'Export ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to typeset PDF, Word, HTML and Markdown. Runs entirely on your device.',
+      description: DESCRIPTION,
       // Safari has no downloads API; files are then saved from the page instead.
       permissions: ['storage', 'scripting', ...(browser === 'safari' ? [] : ['downloads']), ...(chromium ? ['offscreen'] : [])],
       host_permissions: HOSTS,
