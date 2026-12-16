@@ -56,6 +56,8 @@ interface Style {
   italics?: boolean;
   strike?: boolean;
   code?: boolean;
+  superScript?: boolean;
+  subScript?: boolean;
   color?: string;
   /** Block quote: left rule and indent on paragraphs. */
   quote?: boolean;
@@ -606,6 +608,12 @@ class Writer {
         return this.inline(n.children, this.reading.boldEmphasis ? { ...style, bold: true } : { ...style, italics: !style.italics });
       case 'delete':
         return this.inline(n.children, { ...style, strike: true });
+      // @ts-expect-error superscript and subscript come from raw HTML (src/markdown/html.ts)
+      case 'superscript':
+        return this.inline((n as any).children, { ...style, superScript: true });
+      // @ts-expect-error see above
+      case 'subscript':
+        return this.inline((n as any).children, { ...style, subScript: true });
       case 'inlineCode':
         return [new TextRun({ text: n.value, ...runStyle({ ...style, code: true }) })];
       case 'inlineMath': {
@@ -650,6 +658,8 @@ function runStyle(s: Style) {
     bold: s.bold,
     italics: s.italics,
     strike: s.strike,
+    superScript: s.superScript,
+    subScript: s.subScript,
     color: s.color,
     ...(s.code ? { font: MONO, size: 19, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'EFF1F3' } } : {}),
   };

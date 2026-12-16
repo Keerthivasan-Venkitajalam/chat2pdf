@@ -93,7 +93,8 @@ export default defineBackground(() => {
 
       case 'c2p:fetch-binary':
         // Fallback for image hosts that don't send CORS headers to the page.
-        fetch(msg.url)
+        // No cookies or referrer: these are public image copies.
+        fetch(msg.url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
           .then(async (res) => {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = new Uint8Array(await res.arrayBuffer());

@@ -4,14 +4,17 @@ import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { mathFromMarkdown } from 'mdast-util-math';
 import { gfm } from 'micromark-extension-gfm';
 import { math } from 'micromark-extension-math';
+import { resolveHtml } from './html';
 
 /** Parses assistant Markdown (GFM + math) into an mdast tree. */
 export function parseMarkdown(text: string): Root {
-  return fromMarkdown(normalizeMath(text), {
+  const tree = fromMarkdown(normalizeMath(text), {
     // Single $ is left alone: in chat answers it is far more often currency.
     extensions: [gfm(), math({ singleDollarTextMath: false })],
     mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown()],
   });
+  // Raw HTML in an answer (<br>, <sup>, <details>, tables) becomes real formatting.
+  return resolveHtml(tree);
 }
 
 /**

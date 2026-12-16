@@ -1,6 +1,6 @@
 {
   "name": "chat2pdf",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Export ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to typeset PDF, Word, web pages, Markdown, JSON and text, entirely on your device.",
   "private": true,
   "type": "module",
@@ -60,7 +60,9 @@
     "docx": "^9.11.0",
     "fast-xml-parser": "^5.11.2",
     "fflate": "^0.8.3",
+    "hast-util-from-html": "^2.1.0",
     "hast-util-to-html": "^9.0.5",
+    "hast-util-to-mdast": "^10.1.4",
     "lowlight": "^3.3.0",
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-gfm": "^3.1.0",

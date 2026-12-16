@@ -175,6 +175,8 @@ function markdown(text: string, ctx: Ctx): string {
       code: (_s: State, n: Code) => raw(codeBlock(n.lang ?? '', n.value, ctx)),
       math: (_s: State, n: MathNode) => raw(math(n.value, true)),
       inlineMath: (_s: State, n: InlineMath) => raw(math(n.value, false)),
+      superscript: (s: State, n: any) => ({ type: 'element', tagName: 'sup', properties: {}, children: s.all(n) }) as Element,
+      subscript: (s: State, n: any) => ({ type: 'element', tagName: 'sub', properties: {}, children: s.all(n) }) as Element,
       // Remote images would load from the web when the file is opened; link to them instead.
       image: (_s: State, n: Image) => (safeUrl(n.url) ? raw(`<a href="${esc(n.url)}">[Image: ${esc(n.alt || 'image')}]</a>`) : raw(esc(n.alt ?? ''))),
       link: (s: State, n: Link) => {

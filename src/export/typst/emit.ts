@@ -367,6 +367,12 @@ class Emitter {
         return `strong({\n${this.inline(n.children)}\n})`;
       case 'delete':
         return `strike({\n${this.inline(n.children)}\n})`;
+      // @ts-expect-error superscript and subscript come from raw HTML (src/markdown/html.ts)
+      case 'superscript':
+        return `super({\n${this.inline((n as any).children)}\n})`;
+      // @ts-expect-error see above
+      case 'subscript':
+        return `sub({\n${this.inline((n as any).children)}\n})`;
       case 'inlineCode':
         return `icode(${tstr(n.value)})`;
       case 'inlineMath':

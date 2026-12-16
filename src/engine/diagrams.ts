@@ -1,33 +1,108 @@
 import type { Code, Parent, RootContent } from 'mdast';
 import { parseMarkdown } from '../markdown/parse';
 import type { Conversation } from '../model/types';
+import { type DiagramKind, diagramKind } from './diagram-kind';
 
 // Mermaid diagrams are drawn to SVG by Mermaid itself, in the export engine
 // (an extension page with a DOM), then embedded like any other image: vector
 // in PDF and HTML, rasterised for Word. Markdown keeps the source, which
 // GitHub, Obsidian and most editors draw natively.
 
-/** Every distinct Mermaid source in a conversation (trimmed). */
-export function mermaidSources(conv: Conversation): string[] {
-  const out = new Set<string>();
+/** Every distinct diagram (Mermaid or SVG) in a conversation, by its trimmed source. */
+export function diagramSources(conv: Conversation): Map<string, DiagramKind> {
+  const out = new Map<string, DiagramKind>();
+  const add = (lang: string | null | undefined, code: string) => {
+    const kind = diagramKind(lang, code);
+    if (kind && code.trim()) out.set(code.trim(), kind);
+  };
   const walk = (nodes: RootContent[]) => {
     for (const n of nodes) {
-      if (n.type === 'code' && isMermaid((n as Code).lang)) out.add((n as Code).value.trim());
+      if (n.type === 'code') add((n as Code).lang, (n as Code).value);
       if ('children' in n) walk((n as Parent).children as RootContent[]);
     }
   };
+  const mayHold = (t: string) => /mermaid|<svg|```|~~~/i.test(t);
   for (const m of conv.messages) {
     for (const b of m.blocks) {
-      if (b.type === 'code' && isMermaid(b.language)) out.add(b.code.trim());
-      else if (b.type === 'document' && isMermaid(b.language)) out.add(b.content.trim());
-      else if ((b.type === 'markdown' || b.type === 'reasoning') && /mermaid/i.test(b.text)) walk(parseMarkdown(b.text).children);
-      else if (b.type === 'document' && !b.language && /mermaid/i.test(b.content)) walk(parseMarkdown(b.content).children);
+      if (b.type === 'code') add(b.language, b.code);
+      else if (b.type === 'document' && b.language) add(b.language, b.content);
+      else if ((b.type === 'markdown' || b.type === 'reasoning') && mayHold(b.text)) walk(parseMarkdown(b.text).children);
+      else if (b.type === 'document' && mayHold(b.content)) walk(parseMarkdown(b.content).children);
     }
   }
-  return [...out].filter(Boolean);
+  return out;
 }
 
-const isMermaid = (lang?: string | null) => (lang ?? '').trim().toLowerCase() === 'mermaid';
+/** Every distinct Mermaid source in a conversation (trimmed). */
+export function mermaidSources(conv: Conversation): string[] {
+  return [...diagramSources(conv)].filter(([, k]) => k === 'mermaid').map(([s]) => s);
+}
+
+/**
+ * The PDF engine's SVG renderer has no HTML, so labels Mermaid writes as HTML
+ * (<foreignObject>, e.g. in user-journey diagrams) become plain SVG text, centred in
+ * their box and wrapped to its width.
+ */
+export function flattenForeignObjects(svg: string): string {
+  return svg.replace(/<foreignObject\b([^>]*)>([\s\S]*?)<\/foreignObject>/gi, (_m, attrs: string, inner: string) => {
+    const num = (name: string) => Number(new RegExp(`\\b${name}="(-?[\\d.]+)`).exec(attrs)?.[1] ?? 0);
+    const [x, y, w, h] = [num('x'), num('y'), num('width'), num('height')];
+    const text = inner
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li)>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&');
+    const size = 14;
+    const perLine = Math.max(4, Math.floor((w || 200) / (size * 0.55)));
+    const lines: string[] = [];
+    for (const para of text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)) {
+      let line = '';
+      for (const word of para.split(/\s+/)) {
+        if (line && `${line} ${word}`.length > perLine) {
+          lines.push(line);
+          line = word;
+        } else line = line ? `${line} ${word}` : word;
+      }
+      if (line) lines.push(line);
+    }
+    if (!lines.length) return '';
+    const lh = size * 1.25;
+    const top = y + h / 2 - ((lines.length - 1) * lh) / 2;
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const tspans = lines.map((l, i) => `<tspan x="${x + w / 2}" y="${(top + i * lh).toFixed(1)}">${esc(l)}</tspan>`).join('');
+    return `<text text-anchor="middle" dominant-baseline="central" font-family="Inter, sans-serif" font-size="${size}" fill="#333">${tspans}</text>`;
+  });
+}
+
+/**
+ * An SVG drawing from a chat, made safe to embed: no scripts, event handlers,
+ * embedded HTML or links to other files. Returns undefined if it is not one SVG.
+ */
+export function cleanSvg(source: string): string | undefined {
+  let svg = source
+    .trim()
+    .replace(/^<\?xml[^>]*\?>\s*/i, '')
+    .replace(/<!DOCTYPE[^>]*>\s*/i, '');
+  if (!/^(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(svg)) return undefined;
+  svg = svg
+    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<script\b[^>]*\/>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    // External files would not load (and could track); in-document references (#id) stay.
+    .replace(/\s(?:xlink:)?href\s*=\s*("(?!#|data:image\/)[^"]*"|'(?!#|data:image\/)[^']*')/gi, '');
+  svg = flattenForeignObjects(svg);
+  if (!/\bxmlns="http:\/\/www\.w3\.org\/2000\/svg"/.test(svg)) svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  if (/\sxlink:/.test(svg) && !/xmlns:xlink=/.test(svg)) svg = svg.replace(/<svg\b/i, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+  return svg;
+}
 
 /** Every distinct code-block language in a conversation (lower case). */
 export function codeLanguages(conv: Conversation): string[] {
@@ -89,8 +164,33 @@ let mermaidLoad: Promise<MermaidApi> | undefined;
  * their source. Browser-only.
  */
 export async function drawDiagrams(conv: Conversation, mermaidUrl: string, fontUrl?: string): Promise<DiagramResult> {
-  const sources = mermaidSources(conv);
-  if (!sources.length) return { drawn: 0, failed: 0 };
+  const all = diagramSources(conv);
+  let drawn = 0;
+  let failed = 0;
+  conv.diagrams ??= {};
+  // SVG drawings need no engine: cleaned and embedded as they are.
+  for (const [source, kind] of all) {
+    if (kind !== 'svg') continue;
+    const svg = cleanSvg(source);
+    const sized = svg ? sizeSvg(svg) : undefined;
+    if (!sized) {
+      failed++;
+      continue;
+    }
+    const assetId = `svg-${Object.keys(conv.diagrams).length}`;
+    conv.assets[assetId] = {
+      id: assetId,
+      name: `${assetId}.svg`,
+      mimeType: 'image/svg+xml',
+      data: new TextEncoder().encode(sized.svg),
+      width: sized.width,
+      height: sized.height,
+    };
+    conv.diagrams[source] = assetId;
+    drawn++;
+  }
+  const sources = [...all].filter(([, k]) => k === 'mermaid').map(([s]) => s);
+  if (!sources.length) return { drawn, failed };
   mermaidLoad ??= (async () => {
     // Mermaid measures text with the page's fonts; load the one the PDF uses so boxes fit.
     if (fontUrl && typeof FontFace !== 'undefined') {
@@ -117,15 +217,12 @@ export async function drawDiagrams(conv: Conversation, mermaidUrl: string, fontU
   })();
   const mermaid = await mermaidLoad;
 
-  conv.diagrams ??= {};
-  let drawn = 0;
-  let failed = 0;
   for (const [i, source] of sources.entries()) {
     const id = `c2p-diagram-${i}`;
     try {
       const { svg } = await mermaid.render(id, source);
       if (!/<svg[\s>]/i.test(svg) || /aria-roledescription="error"/.test(svg)) throw new Error('syntax error');
-      const sized = sizeSvg(svg);
+      const sized = sizeSvg(flattenForeignObjects(svg));
       const assetId = `diagram-${i}`;
       conv.assets[assetId] = {
         id: assetId,

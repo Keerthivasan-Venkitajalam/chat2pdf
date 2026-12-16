@@ -64,7 +64,7 @@ Name chat sites once. Version 0.4.1 was rejected for keyword spam because the su
 | `offscreen` | Runs the Typst typesetter (WebAssembly) in an offscreen document, because the service worker cannot host it. |
 | `scripting` | Adds the exporter to chat tabs that were already open before the extension was installed, so the user doesn't have to reload them. |
 | Host access: chatgpt.com, claude.ai, gemini.google.com, perplexity.ai (and www.), grok.com, chat.deepseek.com | Reads the conversation open in the tab, through the same requests the chat page makes with the user's existing session, when the user presses Export. When the user chooses "Several chats", it also reads the list of their chats and the ones they tick. |
-| Host access: *.oaiusercontent.com, *.googleusercontent.com, assets.grok.com | Downloads the images inside that conversation so they appear in the exported file. |
+| Host access: *.oaiusercontent.com, images.openai.com, *.googleusercontent.com, assets.grok.com | Downloads the images inside that conversation so they appear in the exported file. |
 
 **Remote code:** None. All code ships in the package. The WebAssembly typesetter is bundled. Font files downloaded on demand are data, not code.
 

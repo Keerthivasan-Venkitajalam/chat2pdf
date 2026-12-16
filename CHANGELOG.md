@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+### Added
+- ChatGPT's answer layouts. ChatGPT now writes some answers in its own layout language (`<box>`, `<row>`, `<grid>`, `<badge>`, `<Cite>`, `<AsyncImage>`, `<Link>` and about 40 more), which earlier versions printed as tags. Every format now shows the content: cards as paragraphs with stacked lines, rows as one line, grids and lists as bullet lists, layout tables and charts as tables, badges as chips, checklists as task lists, drafts as quotes, arrow icons as arrows. Template code is never run or printed; unknown components keep their text.
+- Pictures ChatGPT found on the web for an answer are downloaded and placed in the export, captioned with the site they came from. They come from ChatGPT's own image host (`images.openai.com`, a new host permission), without cookies.
+- Citations in layout answers link to the cited pages and are added to the answer's sources, using ChatGPT's own resolution or the search results recorded in the chat. People, places and companies marked in an answer keep their names.
+- SVG drawings in code blocks and artifacts are drawn as pictures (scripts and event handlers removed), like Mermaid diagrams.
+- `tests/rich-answers.test.ts` renders the layout answers, raw HTML, an SVG drawing and all 23 Mermaid diagram types to PDF, Word, HTML and Markdown.
+
+### Fixed
+- Raw HTML in any chat's answers (`<br>`, `<sup>`, `<sub>`, `<b>`, `<kbd>`, `<a>`, `<details>`, HTML tables, `<img>`) was printed as tag text in PDF and Word. It is now formatting: superscript and subscript, bold, links, real tables, a bold summary line. Scripts, styles and embeds are dropped.
+- Mermaid user-journey diagrams lost their task labels in PDF: Mermaid writes them as HTML, which the PDF engine cannot draw. Such labels are now converted to SVG text.
+
 ## [0.4.2] - 2026-12-15
 
 ### Changed
@@ -71,7 +84,11 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
 
-[Unreleased]: ../../compare/v0.3.0...HEAD
+[Unreleased]: ../../compare/v0.5.0...HEAD
+[0.5.0]: ../../compare/v0.4.2...v0.5.0
+[0.4.2]: ../../compare/v0.4.1...v0.4.2
+[0.4.1]: ../../compare/v0.4.0...v0.4.1
+[0.4.0]: ../../compare/v0.3.0...v0.4.0
 [0.3.0]: ../../compare/v0.2.0...v0.3.0
 [0.2.0]: ../../compare/v0.1.0...v0.2.0
 [0.1.0]: ../../releases/tag/v0.1.0

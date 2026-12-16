@@ -1,5 +1,6 @@
 import type { Asset, Block, Conversation, Message, SourceLink } from '../../model/types';
 import { splitFences } from '../../markdown/fences';
+import { cite, genUiToMarkdown, type RefResolver, refIndex, stampComponents, type WebImage } from './genui';
 
 // Loose typings for the parts of chatgpt.com's /backend-api/conversation/{id}
 // payload we read. Everything is optional: the schema is undocumented and
@@ -69,8 +70,13 @@ export function parseConversation(conv: ApiConversation, url?: string): Conversa
   const assets: Record<string, Asset> = {};
   const drafts: Draft[] = [];
   let reasoningTitle: string | undefined;
+  const path = activePath(conv);
+  // Citations in layout markup (<Cite refs={["turn0search3"]}/>) point at search results
+  // recorded anywhere in the chat, usually on the tool messages before the answer.
+  const resolve = refIndex(path.map((n) => n.message?.metadata));
+  const assistantText = (text: string, meta: Record<string, any>) => answerBlocks(text, meta, resolve, assets);
 
-  for (const node of activePath(conv)) {
+  for (const node of path) {
     const msg = node.message;
     if (!msg?.content) continue;
     const meta = msg.metadata ?? {};
@@ -236,10 +242,31 @@ function userText(text: string): Block[] {
   );
 }
 
-function assistantText(text: string, meta: Record<string, any>): Block[] {
-  const { text: cleaned, sources } = applyContentReferences(text, meta);
+// Stands in for a web image inside converted Markdown until the answer is split into blocks.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: U+0001 brackets the placeholder; it never occurs in chat text.
+const IMAGE_MARK = /\u0001img:(\d+)\u0001/;
+
+function answerBlocks(text: string, meta: Record<string, any>, resolve: RefResolver, assets: Record<string, Asset>): Block[] {
+  // Stamp layout tags before anything moves them: ChatGPT's results are keyed by position.
+  const stamped = stampComponents(text, meta);
+  const { text: referenced, sources } = applyContentReferences(stamped.text, meta, resolve);
+  const found: Array<{ asset: Asset; img: WebImage }> = [];
+  const image = (img: WebImage) => {
+    const asset = registerAsset(assets, img.src, { name: img.title || img.alt || 'Image', mime_type: 'image/jpeg' });
+    return `\u0001img:${found.push({ asset, img }) - 1}\u0001`;
+  };
+  const cleaned = genUiToMarkdown(referenced, resolve, sources, { component: stamped.lookup, image });
   const blocks: Block[] = [];
-  if (cleaned.trim()) blocks.push({ type: 'markdown', text: cleaned });
+  const parts = cleaned.split(IMAGE_MARK);
+  for (const [i, part] of parts.entries()) {
+    if (i % 2 === 0) {
+      if (part.trim()) blocks.push({ type: 'markdown', text: part });
+      continue;
+    }
+    const { asset, img } = found[Number(part)];
+    const from = img.page ? hostname(img.page) : '';
+    blocks.push({ type: 'image', assetId: asset.id, alt: img.alt, caption: [img.title, from && `Image: ${from}`].filter(Boolean).join(' · ') || undefined });
+  }
   if (sources.length) blocks.push({ type: 'sources', items: sources });
   return blocks;
 }
@@ -314,7 +341,8 @@ export function pointerId(pointer: string): string {
 }
 
 function registerAsset(assets: Record<string, Asset>, pointer: string, info: any): Asset {
-  const key = pointerId(pointer);
+  // Web images are keyed by a hash of their address: ids end up in file names.
+  const key = /^https?:/.test(pointer) ? `web-${hash(pointer)}` : pointerId(pointer);
   const existing = assets[key];
   if (existing) return existing;
   const asset: Asset = {
@@ -334,7 +362,11 @@ function registerAsset(assets: Record<string, Asset>, pointer: string, info: any
 const PUA_MARKER = /[^]*/g;
 const OLD_MARKER = /【\d+(?::\d+)?†[^】]*】/g;
 
-export function applyContentReferences(text: string, meta: Record<string, any>): { text: string; sources: SourceLink[] } {
+export function applyContentReferences(
+  text: string,
+  meta: Record<string, any>,
+  resolve: RefResolver = () => undefined,
+): { text: string; sources: SourceLink[] } {
   const sources: SourceLink[] = [];
   const add = (title: unknown, url: unknown) => {
     if (typeof url !== 'string' || !/^https?:\/\//.test(url)) return;
@@ -363,8 +395,34 @@ export function applyContentReferences(text: string, meta: Record<string, any>):
     out = out.split(matched).join(replacement);
   }
   for (const c of meta.citations ?? []) add(c?.metadata?.title, c?.metadata?.url);
-  out = out.replace(PUA_MARKER, '').replace(OLD_MARKER, '').replace(/[-]/g, '');
+  out = out
+    .replace(PUA_MARKER, (marker) => puaMarker(marker, resolve, sources))
+    .replace(OLD_MARKER, '')
+    .replace(/[\ue200-\ue2ff]/g, '');
   return { text: out, sources: dedupe(sources) };
+}
+
+/**
+ * A marker ChatGPT left unexplained in content_references: \\ue200kind\\ue202payload…\\ue201.
+ * Entities (people, places, companies) keep their name, links their text, and citations
+ * become links when the search results are on record; anything else is dropped.
+ */
+function puaMarker(marker: string, resolve: RefResolver, sources: SourceLink[]): string {
+  const [kind = '', ...args] = marker.slice(1, -1).split('\ue202');
+  if (kind === 'entity') {
+    try {
+      const value = JSON.parse(args.join('\ue202'));
+      if (Array.isArray(value)) return String(value[1] ?? value[0] ?? '');
+    } catch {
+      return '';
+    }
+  }
+  if (kind === 'url' && /^https?:\/\//.test(args[0] ?? '')) {
+    const label = (args[1] || hostname(args[0])).replace(/[[\]]/g, '');
+    return `[${label}](${args[0]})`;
+  }
+  if (kind === 'cite' || kind === 'filecite') return cite(args, { resolve, sources });
+  return '';
 }
 
 function dedupe(items: SourceLink[]): SourceLink[] {
@@ -384,6 +442,12 @@ function mergeSources(blocks: Block[]): Block[] {
     return false;
   });
   return items.length ? [...rest, { type: 'sources', items: dedupe(items) }] : rest;
+}
+
+function hash(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
 }
 
 function hostname(url: string): string {

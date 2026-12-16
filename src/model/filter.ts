@@ -1,3 +1,4 @@
+import { diagramKind } from '../engine/diagram-kind';
 import type { Block, Conversation, ExportOptions, Message } from './types';
 
 /** Applies the user's message choice and include/exclude options. Turns left empty are dropped. */
@@ -88,9 +89,9 @@ export function messagePreview(m: Message, max = 70): string {
   return first?.type === 'image' ? 'Image' : first?.type === 'attachment' ? first.name : '…';
 }
 
-/** The diagram drawn for a Mermaid code block, if any. */
+/** The picture drawn for a Mermaid or SVG code block, if any. */
 export function diagramAsset(conv: Conversation, lang: string | null | undefined, code: string) {
-  if (!conv.diagrams || (lang ?? '').trim().toLowerCase() !== 'mermaid') return undefined;
+  if (!conv.diagrams || !diagramKind(lang, code)) return undefined;
   const id = conv.diagrams[code.trim()];
   const asset = id ? conv.assets[id] : undefined;
   return asset?.data?.length ? asset : undefined;

@@ -40,7 +40,14 @@ async function api<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Pictures ChatGPT found on the web are copies on its own image host; nothing else is fetched. */
+const WEB_IMAGES = /^https:\/\/images\.openai\.com\//;
+
 async function downloadPointer(pointer: string, conversationId: string, viaExtension: ExtensionFetch) {
+  if (/^https?:/.test(pointer)) {
+    if (!WEB_IMAGES.test(pointer)) throw new Error('Not an image ChatGPT hosts');
+    return viaExtension(pointer);
+  }
   const fileId = pointerId(pointer);
   const candidates = pointer.startsWith('sediment://')
     ? [`/files/download/${fileId}?conversation_id=${conversationId}&inline=false`, `/files/${fileId}/download`]

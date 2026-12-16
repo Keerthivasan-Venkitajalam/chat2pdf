@@ -9,7 +9,7 @@ import { MATCHES } from './src/adapters';
 const DESCRIPTION = 'Turn your AI chat conversations into typeset PDF, Word, web page and Markdown documents, privately on your device.';
 if (DESCRIPTION.length > 132) throw new Error(`The manifest description is ${DESCRIPTION.length} characters; the Chrome Web Store allows 132.`);
 
-const HOSTS = [...MATCHES, 'https://*.oaiusercontent.com/*', 'https://*.googleusercontent.com/*', 'https://assets.grok.com/*'];
+const HOSTS = [...MATCHES, 'https://*.oaiusercontent.com/*', 'https://images.openai.com/*', 'https://*.googleusercontent.com/*', 'https://assets.grok.com/*'];
 
 // https://wxt.dev/api/config.html
 export default defineConfig({
