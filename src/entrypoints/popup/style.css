@@ -145,7 +145,7 @@ h1 {
   background: var(--thumb);
   box-shadow: var(--thumb-shadow);
   transform: translateX(calc(100% * var(--i)));
-  transition: transform 0.28s cubic-bezier(0.3, 0.7, 0.2, 1);
+  transition: transform var(--spring-snappy-duration, 0.3s) var(--spring-snappy, cubic-bezier(0.3, 0.7, 0.2, 1));
 }
 .segmented label {
   position: relative;
@@ -299,7 +299,8 @@ summary.row {
 .group > .row:not([hidden]) ~ .row::before,
 .group > .row ~ .picker::before,
 .group > * + details > summary::before,
-details > .row::before {
+details > .row::before,
+.details-body > .row::before {
   content: "";
   position: absolute;
   top: 0;
@@ -347,14 +348,15 @@ summary::-webkit-details-marker {
   border-right: 1.6px solid var(--tertiary);
   border-bottom: 1.6px solid var(--tertiary);
   transform: rotate(-45deg);
-  transition: transform 0.25s ease;
+  transition: transform var(--spring-snappy-duration, 0.3s) var(--spring-snappy, cubic-bezier(0.3, 0.7, 0.2, 1));
   margin-right: 3px;
 }
 details[open] .chev {
   transform: rotate(45deg);
 }
-details > .row {
-  animation: reveal 0.25s ease both;
+details > .row,
+.details-body > .row {
+  animation: reveal var(--spring-smooth-duration, 0.4s) var(--spring-smooth, ease) both;
 }
 @keyframes reveal {
   from {
@@ -452,7 +454,9 @@ input.switch::before {
   box-shadow:
     0 3px 8px rgba(0, 0, 0, 0.15),
     0 1px 1px rgba(0, 0, 0, 0.06);
-  transition: transform 0.25s cubic-bezier(0.3, 0.7, 0.2, 1);
+  transition:
+    transform var(--spring-snappy-duration, 0.3s) var(--spring-snappy, cubic-bezier(0.3, 0.7, 0.2, 1)),
+    width var(--spring-snappy-duration, 0.3s) var(--spring-snappy, cubic-bezier(0.3, 0.7, 0.2, 1));
 }
 input.switch:checked {
   background: var(--green);
@@ -520,7 +524,7 @@ button {
   letter-spacing: -0.01em;
   cursor: pointer;
   transition:
-    transform 0.12s ease,
+    transform var(--spring-bouncy-duration, 0.45s) var(--spring-bouncy, cubic-bezier(0.3, 1.4, 0.5, 1)),
     filter 0.2s,
     opacity 0.2s;
 }
@@ -528,7 +532,8 @@ button:not(:disabled):hover {
   filter: brightness(1.08);
 }
 button:not(:disabled):active {
-  transform: scale(0.98);
+  transform: scale(0.97);
+  transition-duration: 0.08s;
 }
 button:disabled {
   opacity: 0.35;
@@ -537,18 +542,31 @@ button:disabled {
 .status {
   margin-top: 10px;
 }
+.status:not([hidden]),
+.nudge:not([hidden]) {
+  animation: arrive var(--spring-bouncy-duration, 0.45s) var(--spring-bouncy, cubic-bezier(0.3, 1.4, 0.5, 1)) both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
 .track {
   height: 3px;
   border-radius: 2px;
   background: var(--fill);
   overflow: hidden;
 }
+/* Driven by a spring from main.ts, so a new progress value never makes it jump. */
 .bar {
   height: 100%;
-  width: 0;
+  width: 100%;
   border-radius: 2px;
   background: var(--blue);
-  transition: width 0.35s ease;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: background-color 0.3s;
 }
 .status[data-state="done"] .bar {
   background: var(--green);

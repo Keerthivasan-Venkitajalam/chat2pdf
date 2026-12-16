@@ -5,6 +5,9 @@ import type { RuntimeMessage } from '@/messaging';
 import { FONTS, normaliseReading, PROFILES, TINTS, wordAnchorRuns, type Profile, type ReadingOptions } from '@/model/reading';
 import { FORMATS, storedOptions } from '@/model/stored-options';
 import { type ChatSummary, SOURCES, type ExportOptions, type Format } from '@/model/types';
+import { installSpringEasings, revealPanel, Spring, SPRINGS, springDetails } from '@/ui/spring';
+
+installSpringEasings();
 
 const form = document.querySelector<HTMLFormElement>('#form')!;
 const button = document.querySelector<HTMLButtonElement>('#export')!;
@@ -29,6 +32,10 @@ const chatsMore = document.querySelector<HTMLButtonElement>('#chats-more')!;
 
 let tabId: number | undefined;
 let jobId: string | undefined;
+
+/** The progress bar follows each new value with a spring instead of jumping to it. */
+const progress = new Spring(0, (v) => (bar.style.transform = `scaleX(${v})`), SPRINGS.smooth);
+springDetails(document.querySelector<HTMLDetailsElement>('#adjust')!);
 
 async function loadOptions(): Promise<ExportOptions> {
   const { options } = await browser.storage.local.get('options');
@@ -180,7 +187,12 @@ function showStatus(message: string, fraction?: number, state: 'running' | 'done
   status.hidden = false;
   status.dataset.state = state;
   statusMsg.textContent = message;
-  if (fraction !== undefined) bar.style.width = `${Math.round(Math.min(1, fraction) * 100)}%`;
+  if (fraction !== undefined) {
+    const f = Math.min(1, Math.max(0, fraction));
+    // A new job starts from empty rather than sliding backwards.
+    if (f < progress.value - 0.05) progress.set(f);
+    else progress.to(f);
+  }
   // A batch can be stopped; what is finished by then is saved.
   const stoppable = state === 'running' && batchRunning;
   if (state !== 'running') batchRunning = false;
@@ -293,7 +305,7 @@ form.addEventListener('change', async (e) => {
   // A finished export's message is about the old settings.
   if (status.dataset.state !== 'running') status.hidden = true;
   if (target.name === 'messages') {
-    picker.hidden = target.value !== 'choose';
+    revealPanel(picker, target.value === 'choose');
     if (target.value === 'choose') await loadPicker();
     else button.disabled = !tabId || (!status.hidden && status.dataset.state === 'running');
   }
@@ -328,7 +340,7 @@ const canExportMany = () => selected.size > 0 && selected.size <= MAX_CHATS;
 function setScope() {
   const value = (form.elements.namedItem('scope') as RadioNodeList).value;
   document.body.dataset.scope = value;
-  chats.hidden = value !== 'many';
+  revealPanel(chats, value === 'many');
   archiveLink.hidden = value !== 'many';
   if (value === 'many') {
     if (!chatsLoaded) loadChats();
