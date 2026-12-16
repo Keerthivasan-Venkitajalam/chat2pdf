@@ -50,11 +50,14 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 ### What it is good at
 
 - **Typeset, not printed.** Chat2PDF does not print the web page or take a screenshot. It typesets the conversation: real math, page breaks that respect code and images, bookmarks, a contents page, a tagged PDF.
-- **Free and local.** Every format is free, there is no account, and no server sees your chats.
+- **Free, unlimited and local.** Every format is free with no daily limit, there is no account, and no server sees your chats. Many chat exporters cap free PDFs at a few a day or render them on their own servers; Chat2PDF typesets on your computer.
+- **Safe to share.** API keys, tokens, private keys and passwords pasted into a chat are replaced with `[hidden secret]` before the file is written (on by default).
+- **Made for studying and handouts.** Export only the answers, start each question on a new page, or copy the chat straight into Google Docs, Notion, Word or an email.
 - **Diagrams drawn.** Mermaid diagrams become vector figures in PDF and web pages and pictures in Word. Markdown keeps the source, which GitHub and Obsidian draw natively.
 - **Editable Word equations** (OMML), not images of formulas.
 - **Reading comfort** for dyslexia, ADHD, low vision and visual stress, based on published guidance.
 - **Your whole history.** Search and export everything in the data export that ChatGPT or Claude emails you.
+- **Notes-ready Markdown** with front matter and tags, for Obsidian and other note apps.
 
 ## Sites
 

@@ -100,9 +100,12 @@
                 <option value="us-letter">Letter</option>
               </select></label
             >
+            <label class="row"><span>Your questions</span><input type="checkbox" class="switch" name="includeQuestions" /></label>
             <label class="row"><span>Reasoning</span><input type="checkbox" class="switch" name="includeReasoning" /></label>
             <label class="row"><span>Code, searches &amp; tool output</span><input type="checkbox" class="switch" name="includeToolCalls" /></label>
             <label class="row"><span>Timestamps</span><input type="checkbox" class="switch" name="includeTimestamps" /></label>
+            <label class="row" data-formats="pdf docx"><span>New page for each question</span><input type="checkbox" class="switch" name="pageBreaks" /></label>
+            <label class="row" title="API keys, tokens, private keys and passwords become [hidden secret]."><span>Hide passwords &amp; API keys</span><input type="checkbox" class="switch" name="hideSecrets" /></label>
           </div>
           <button type="submit" id="export" class="primary" disabled>Export</button>
           <div id="status" hidden>

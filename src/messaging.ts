@@ -16,6 +16,8 @@ export const EXPORT_PORT = 'c2p-export';
 export type RuntimeMessage =
   | { type: 'c2p:ping' }
   | { type: 'c2p:start'; options: ExportOptions }
+  /** Renders the chat as a lean web page and answers with its HTML, for the clipboard. */
+  | { type: 'c2p:copy'; options: ExportOptions }
   /** Captures the conversation and lists its messages (for choosing which to export). */
   | { type: 'c2p:outline' }
   /** A page of the user's chats on this site, most recent first. */

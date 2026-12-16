@@ -282,6 +282,24 @@ try {
     copyFileSync(zipPath, join(OUT, 'e2e.zip'));
   }
 
+  // ---- Copy: rich text on the clipboard, for Docs, Notion, Word ----
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `chrome-extension://${extId}` });
+  await popup.click('#copy');
+  let copyState;
+  for (let i = 0; i < 300 && !['done', 'error'].includes(copyState); i++) {
+    await popup.waitForTimeout(200);
+    copyState = await popup.getAttribute('#status', 'data-state');
+  }
+  check(copyState === 'done', `Copy: ${await popup.textContent('#status .msg')}`);
+  const clip = await popup.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    const read = async (type) => (item.types.includes(type) ? (await item.getType(type)).text() : '');
+    return { types: item.types, html: await read('text/html'), text: await read('text/plain') };
+  });
+  check(clip.html.includes('softmax') && clip.html.includes('<h1'), 'Copy puts the chat on the clipboard as HTML');
+  check(!clip.html.includes('@font-face'), 'Copy leaves fonts out of the clipboard');
+  check(clip.text.includes('softmax') && !clip.text.includes('<'), 'Copy also puts plain text on the clipboard');
+
   // ---- Reading comfort ----
   await popup.click('label:has(input[value="pdf"])');
   await popup.selectOption('select[name="profile"]', 'dyslexia');

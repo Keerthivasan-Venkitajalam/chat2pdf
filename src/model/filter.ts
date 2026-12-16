@@ -11,6 +11,7 @@ export function filterConversation(conv: Conversation, opts: ExportOptions): Con
   const chosen = opts.messageIds?.length ? new Set(opts.messageIds) : undefined;
   const messages = conv.messages
     .filter((m) => !chosen || chosen.has(m.id))
+    .filter((m) => opts.includeQuestions !== false || m.role !== 'user')
     .map((m) => ({ ...m, blocks: m.blocks.filter(keep) }))
     .filter((m) => m.blocks.length > 0);
   return { ...conv, messages };

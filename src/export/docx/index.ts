@@ -145,7 +145,8 @@ export async function renderDocx(
     );
   if (!r.separateTurns) children.push(rule(pal.border));
 
-  for (const m of conv.messages) children.push(...w.turn(m, conv, opts));
+  let questions = 0;
+  for (const m of conv.messages) children.push(...w.turn(m, conv, opts, opts.pageBreaks && m.role === 'user' && questions++ > 0));
 
   const doc = new Document({
     ...(r.tint !== 'none' ? { background: { color: TINTS[r.tint].hex.slice(1).toUpperCase() } } : {}),
@@ -336,7 +337,7 @@ class Writer {
     return wordAnchorRuns(text).map((r) => new TextRun({ text: r.text, ...runStyle(r.anchor ? { ...style, bold: true } : style) }));
   }
 
-  turn(m: Message, conv: Conversation, opts: ExportOptions): Doc {
+  turn(m: Message, conv: Conversation, opts: ExportOptions, newPage = false): Doc {
     const user = m.role === 'user';
     const label = user ? 'You' : SOURCES[conv.source].assistant;
     const meta = [!user && m.model && m.model !== conv.model ? m.model : undefined, opts.includeTimestamps ? formatTime(m.createdAt) : undefined]
@@ -345,6 +346,7 @@ class Writer {
     const color = this.reading.minimal ? this.pal.ink : user ? '2F6FDF' : this.accent;
     const heading = new Paragraph({
       heading: HeadingLevel.HEADING_1,
+      pageBreakBefore: newPage,
       children: [
         ...this.logo(user ? 'user' : 'site', 20),
         new TextRun({ text: this.reading.minimal ? `${label}:` : label, color }),

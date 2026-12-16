@@ -37,7 +37,13 @@ export default defineContentScript({
       } else if (msg.type === 'c2p:stop') {
         stopRequested = true;
         sendResponse({ ok: true });
-      } else if (msg.type === 'c2p:outline' || msg.type === 'c2p:start' || msg.type === 'c2p:list' || msg.type === 'c2p:start-batch') {
+      } else if (
+        msg.type === 'c2p:outline' ||
+        msg.type === 'c2p:start' ||
+        msg.type === 'c2p:copy' ||
+        msg.type === 'c2p:list' ||
+        msg.type === 'c2p:start-batch'
+      ) {
         hasConsent().then((agreed) => (agreed ? read(msg, sendResponse) : sendResponse({ ok: false, error: CONSENT_NEEDED })));
         return true;
       }
@@ -58,6 +64,11 @@ export default defineContentScript({
                 preview: messagePreview(m, 90),
               })),
             }),
+          (e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }),
+        );
+      } else if (msg.type === 'c2p:copy') {
+        copyChat(msg.options).then(
+          (html) => sendResponse({ ok: true, html }),
           (e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }),
         );
       } else if (msg.type === 'c2p:start') {
@@ -183,6 +194,8 @@ async function openEngine() {
   if (!ready?.ok) throw new Error(ready?.error ?? 'The export engine did not start');
   const port = await connect();
   const fileParts: Uint8Array[] = [];
+  /** Set while copying: the returned file is kept here instead of saved. */
+  let keep: ((bytes: Uint8Array) => void) | undefined;
   let report: Report = () => {};
   let waiting: { resolve: (m: PortOut) => void; reject: (e: Error) => void } | undefined;
   port.onMessage.addListener((raw) => {
@@ -191,7 +204,11 @@ async function openEngine() {
     else if (msg.kind === 'file') {
       // The engine could not save the file itself (Safari has no downloads API).
       fileParts.push(fromBase64(msg.b64));
-      if (msg.last) saveFromPage(concatBytes(fileParts.splice(0)), msg.mimeType, msg.filename);
+      if (msg.last) {
+        const bytes = concatBytes(fileParts.splice(0));
+        if (keep) keep(bytes);
+        else saveFromPage(bytes, msg.mimeType, msg.filename);
+      }
     } else if (msg.kind === 'error') waiting?.reject(new Error(msg.message));
     else waiting?.resolve(msg);
   });
@@ -222,8 +239,31 @@ async function openEngine() {
       send({ kind: 'finish', site, skipped });
       return result;
     },
+    /** Renders for the clipboard and resolves with the file's bytes. */
+    async copy(jobId: string, conv: Conversation, options: ExportOptions, onProgress: Report): Promise<Uint8Array> {
+      let bytes: Uint8Array | undefined;
+      keep = (b) => (bytes = b);
+      try {
+        const result = await this.render(jobId, conv, { ...options, format: 'html', clipboard: true }, onProgress);
+        if (result.kind !== 'done' || !bytes) throw new Error('The export engine gave an unexpected answer.');
+        return bytes;
+      } finally {
+        keep = undefined;
+      }
+    },
     close: () => port.disconnect(),
   };
+}
+
+/** The chat as clipboard HTML, without the progress card (the popup shows progress). */
+async function copyChat(options: ExportOptions): Promise<string> {
+  const conv = await captureCached(() => {}, !options.messageIds?.length);
+  const engine = await openEngine();
+  try {
+    return new TextDecoder().decode(await engine.copy(crypto.randomUUID(), conv, options, () => {}));
+  } finally {
+    engine.close();
+  }
 }
 
 function saveFromPage(bytes: Uint8Array, mimeType: string, filename: string) {

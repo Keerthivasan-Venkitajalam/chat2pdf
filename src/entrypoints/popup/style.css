@@ -827,3 +827,57 @@ button.stop {
   color: var(--secondary);
   text-align: center;
 }
+
+/* ---------- copy & rating ---------- */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+body[data-scope="many"] .actions {
+  grid-template-columns: 1fr;
+}
+body[data-scope="many"] #copy {
+  display: none;
+}
+button.secondary {
+  width: auto;
+  padding: 0 16px;
+  background: var(--fill, rgba(120, 120, 128, 0.16));
+  color: var(--blue);
+}
+button.secondary.done {
+  color: #1a7f37;
+}
+.nudge {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fill, rgba(120, 120, 128, 0.12));
+  font-size: 12px;
+  line-height: 1.4;
+}
+.nudge p {
+  margin: 0 0 6px;
+}
+.nudge-actions {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.nudge-actions a {
+  color: var(--blue);
+  font-weight: 600;
+  text-decoration: none;
+}
+.nudge-actions .link {
+  width: auto;
+  height: auto;
+  margin-left: auto;
+  padding: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  font-size: 12px;
+  font-weight: 400;
+}

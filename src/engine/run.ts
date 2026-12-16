@@ -6,6 +6,7 @@ import { renderDocx } from '../export/docx';
 import { renderHtml } from '../export/html';
 import { renderMarkdown } from '../export/markdown';
 import { conversationText, fileNameFor, filterConversation } from '../model/filter';
+import { redactConversation } from '../model/redact';
 import { FONTS } from '../model/reading';
 import type { Conversation, ExportOptions } from '../model/types';
 import { drawDiagrams } from './diagrams';
@@ -59,9 +60,14 @@ async function compilerFor(extraFonts: Uint8Array[], key: string): Promise<Typst
 }
 
 export async function runExport(conv: Conversation, options: ExportOptions, onProgress: (message: string, fraction?: number) => void): Promise<ExportOutput> {
-  const filtered = filterConversation(conv, options);
+  let filtered = filterConversation(conv, options);
   if (!filtered.messages.length) throw new Error('This conversation has no messages to export.');
   const notes: string[] = [];
+  if (options.hideSecrets !== false) {
+    const { conversation, count } = redactConversation(filtered);
+    filtered = conversation;
+    if (count) notes.push(`${count} password${count > 1 ? 's or keys' : ' or key'} hidden`);
+  }
   const missing = Object.values(conv.assets).filter((a) => !a.data?.length).length;
   if (missing) notes.push(`${missing} image${missing > 1 ? 's' : ''} could not be loaded`);
 
@@ -91,6 +97,11 @@ export async function runExport(conv: Conversation, options: ExportOptions, onPr
     }
   }
 
+  if (options.format === 'html' && options.clipboard) {
+    // Pasted into Docs, Notion or Word: no embedded fonts, which would only bloat the clipboard.
+    onProgress('Copying…', 0.6);
+    return { bytes: renderHtml(filtered, options, { web: [] }), mimeType: 'text/html', filename: fileNameFor(conv.title, 'html'), notes };
+  }
   if (options.format === 'html') {
     onProgress('Writing web page…', 0.6);
     const files = FONTS[options.reading.font].files;

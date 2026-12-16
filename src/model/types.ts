@@ -98,6 +98,14 @@ export interface ExportOptions {
   renderDiagrams: boolean;
   /** Export only these messages (ids); all messages when absent. */
   messageIds?: string[];
+  /** Include the user's own messages; off gives the answers only. */
+  includeQuestions: boolean;
+  /** Replace API keys, tokens, private keys and passwords with a marker (see redact.ts). */
+  hideSecrets: boolean;
+  /** Start each question on a new page (PDF, Word). */
+  pageBreaks: boolean;
+  /** Set by "Copy": a lean web page for the clipboard, handed back instead of saved. */
+  clipboard?: boolean;
   /** Fetch Noto fonts for scripts the bundled fonts don't cover (fonts only; no chat data is sent). */
   extraFonts: boolean;
 }
@@ -112,5 +120,8 @@ export const DEFAULT_OPTIONS: ExportOptions = {
   includeTimestamps: false,
   contents: false,
   renderDiagrams: true,
+  includeQuestions: true,
+  hideSecrets: true,
+  pageBreaks: false,
   extraFonts: true,
 };

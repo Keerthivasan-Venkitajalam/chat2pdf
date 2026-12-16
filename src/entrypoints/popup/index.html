@@ -146,17 +146,31 @@
           <div class="picker-bar"><span id="picker-count"></span><button type="button" class="link" data-pick="all">All</button><button type="button" class="link" data-pick="none">None</button></div>
           <ul id="picker-list" aria-label="Messages to export"></ul>
         </div>
+        <label class="row"><span>Your questions</span><input type="checkbox" class="switch" name="includeQuestions" /></label>
         <label class="row"><span>Reasoning</span><input type="checkbox" class="switch" name="includeReasoning" /></label>
         <label class="row"><span>Code, searches &amp; tool output</span><input type="checkbox" class="switch" name="includeToolCalls" /></label>
         <label class="row"><span>Timestamps</span><input type="checkbox" class="switch" name="includeTimestamps" /></label>
         <label class="row" data-formats="pdf docx html"><span>Draw diagrams</span><input type="checkbox" class="switch" name="renderDiagrams" /></label>
         <label class="row" data-formats="pdf"><span>Contents page</span><input type="checkbox" class="switch" name="contents" /></label>
+        <label class="row" data-formats="pdf docx"><span>New page for each question</span><input type="checkbox" class="switch" name="pageBreaks" /></label>
+        <label class="row" title="API keys, tokens, private keys and passwords become [hidden secret]."><span>Hide passwords &amp; API keys</span><input type="checkbox" class="switch" name="hideSecrets" /></label>
         <label class="row" data-formats="pdf"><span>Fonts for other scripts</span><input type="checkbox" class="switch" name="extraFonts" /></label>
       </div>
       <p class="note" data-formats="pdf">Fetches only a font file when a chat uses Tamil, Hindi, Chinese, Arabic and similar scripts.</p>
 
       <div class="dock">
-        <button id="export" type="submit" disabled>Export PDF</button>
+        <div id="nudge" class="nudge" hidden>
+          <p>Chat2PDF is free and made by one person. If it helped, a rating helps others find it.</p>
+          <div class="nudge-actions">
+            <a id="rate" href="https://github.com/Keerthivasan-Venkitajalam/chat2pdf" target="_blank" rel="noopener">Rate Chat2PDF</a>
+            <a href="https://github.com/Keerthivasan-Venkitajalam/chat2pdf/issues/new" target="_blank" rel="noopener">Report a problem</a>
+            <button type="button" class="link" id="nudge-close" aria-label="Don't show again">Not now</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="export" type="submit" disabled>Export PDF</button>
+          <button id="copy" type="button" class="secondary" disabled title="Copy the chat to paste into Google Docs, Notion, Word or an email">Copy</button>
+        </div>
         <div id="status" class="status" hidden>
           <div class="track"><div class="bar"></div></div>
           <p class="msg" aria-live="polite"></p>

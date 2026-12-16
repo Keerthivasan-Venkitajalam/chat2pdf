@@ -11,5 +11,5 @@ export const FORMATS: Format[] = ['pdf', 'docx', 'html', 'markdown', 'json', 'tx
 export function storedOptions(raw: unknown): ExportOptions {
   const stored = (raw ?? {}) as Partial<ExportOptions>;
   const format = FORMATS.includes(stored.format as Format) ? stored.format! : DEFAULT_OPTIONS.format;
-  return { ...DEFAULT_OPTIONS, ...stored, format, messageIds: undefined, reading: normaliseReading(stored.reading) };
+  return { ...DEFAULT_OPTIONS, ...stored, format, messageIds: undefined, clipboard: undefined, reading: normaliseReading(stored.reading) };
 }

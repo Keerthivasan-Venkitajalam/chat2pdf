@@ -71,7 +71,10 @@ export function emitTypst(
   const main: string[] = ['#import "/template.typ": *', '#import "/frags.typ": *', '#show: doc', ''];
   const messageLines: Array<[number, number]> = [];
 
+  let questions = 0;
   conv.messages.forEach((m, i) => {
+    // "New page for each question": every question after the first starts a page.
+    if (opts.pageBreaks && m.role === 'user' && questions++ > 0) main.push('#pagebreak(weak: true)');
     const start = main.length;
     main.push(...e.turn(m, conv, opts, heal.plainMessages.has(i)).split('\n'));
     messageLines.push([start, main.length - 1]);

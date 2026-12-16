@@ -43,9 +43,11 @@ Name chat sites once. Version 0.4.1 was rejected for keyword spam because the su
 > • Press Alt+Shift+P to export the open chat with your last settings, without opening the popup.
 > • Open the data export your chat service emails you: search your whole history, read any chat, and export what you want to keep.
 > • Export several chats at once: search your history, tick up to 100 chats and get one ZIP with an index page.
-> • Pick which messages to export, and whether to include reasoning, tool output and timestamps.
+> • Pick which messages to export, and whether to include your questions, reasoning, tool output and timestamps. Give each question its own page for study notes and handouts.
+> • Copy a chat to paste it, formatted, into a document, a note or an email.
+> • API keys, tokens and passwords pasted into a chat are hidden before the file is written.
 >
-> Private by design: everything happens on your device. No account, no analytics, no uploads. The only optional network request downloads a font file when a chat uses a script the bundled fonts don't cover (for example Tamil or Chinese), and you can turn it off.
+> Private by design: everything happens on your device. No account, no analytics, no uploads, and no limit on how many chats you export. The only optional network request downloads a font file when a chat uses a script the bundled fonts don't cover (for example Tamil or Chinese), and you can turn it off.
 >
 > Before the first export, Chat2PDF tells you what it reads and asks for your agreement.
 >
@@ -53,7 +55,7 @@ Name chat sites once. Version 0.4.1 was rejected for keyword spam because the su
 
 ## Single purpose
 
-> Export the user's own AI chat conversations, from the chat site open in the current tab or from the data export file that site gave them, to document files (PDF, Word, web page, Markdown, JSON or text).
+> Export the user's own AI chat conversations, from the chat site open in the current tab or from the data export file that site gave them, to document files (PDF, Word, web page, Markdown, JSON or text) or to the clipboard.
 
 ## Permission justifications
 

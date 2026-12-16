@@ -47,6 +47,9 @@ function readForm(): ExportOptions {
     includeToolCalls: checked('includeToolCalls'),
     includeTimestamps: checked('includeTimestamps'),
     contents: checked('contents'),
+    includeQuestions: checked('includeQuestions'),
+    hideSecrets: checked('hideSecrets'),
+    pageBreaks: checked('pageBreaks'),
     renderDiagrams: checked('renderDiagrams'),
     extraFonts: checked('extraFonts'),
     messageIds: data.get('messages') === 'choose' ? [...pickerList.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value) : undefined,
@@ -499,8 +502,93 @@ form.addEventListener('submit', async (e) => {
 
 browser.runtime.onMessage.addListener((raw) => {
   const msg = raw as RuntimeMessage;
-  if (msg.type === 'c2p:progress' && msg.jobId === jobId) showStatus(msg.message, msg.fraction, msg.state);
+  if (msg.type === 'c2p:progress' && msg.jobId === jobId) {
+    showStatus(msg.message, msg.fraction, msg.state);
+    if (msg.state === 'done') countSuccess().catch(() => {});
+  }
   return false;
+});
+
+// ---------- copy ----------
+
+const copyButton = document.querySelector<HTMLButtonElement>('#copy')!;
+// Copy is usable whenever Export is, except while a batch runs.
+new MutationObserver(() => (copyButton.disabled = button.disabled || batchRunning || many())).observe(button, {
+  attributes: true,
+  attributeFilter: ['disabled'],
+});
+
+/** Plain text for apps that don't take HTML: block elements become lines. */
+function plainText(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  for (const el of doc.querySelectorAll('style, script, .anchor')) el.remove();
+  for (const el of doc.querySelectorAll('br')) el.replaceWith('\n');
+  for (const el of doc.querySelectorAll('p, h1, h2, h3, h4, li, pre, tr, blockquote, figure, div')) el.append('\n');
+  return (doc.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+copyButton.addEventListener('click', async () => {
+  if (!tabId) return;
+  const options = readForm();
+  await browser.storage.local.set({ options: storable(options) });
+  copyButton.disabled = true;
+  showStatus('Copying…', 0.3);
+  // The clipboard is written now, while the click still counts as the user's, with the
+  // content filled in when the page has rendered it.
+  const html = browser.tabs.sendMessage(tabId, { type: 'c2p:copy', options } satisfies RuntimeMessage).then((res) => {
+    if (!res?.ok) throw new Error(res?.error ?? 'The page did not respond. Reload it and try again.');
+    return res.html as string;
+  });
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        'text/html': html.then((h) => new Blob([h], { type: 'text/html' })),
+        'text/plain': html.then((h) => new Blob([plainText(h)], { type: 'text/plain' })),
+      }),
+    ]);
+    showStatus('Copied. Paste it into Google Docs, Notion, Word or an email.', 1, 'done');
+    copyButton.textContent = 'Copied';
+    copyButton.classList.add('done');
+    setTimeout(() => {
+      copyButton.textContent = 'Copy';
+      copyButton.classList.remove('done');
+    }, 2500);
+    countSuccess().catch(() => {});
+  } catch (e) {
+    const failed = await html.then(
+      () => undefined,
+      (err: unknown) => (err instanceof Error ? err.message : String(err)),
+    );
+    showStatus(failed ?? `Could not copy: ${e instanceof Error ? e.message : String(e)}`, undefined, 'error');
+  } finally {
+    copyButton.disabled = button.disabled;
+  }
+});
+
+// ---------- asking for a rating, once ----------
+
+/** Review pages of the store each build was installed from (the extension id tells them apart). */
+const REVIEW_PAGES: Record<string, string> = {
+  plifcjbfllcnlioifgfieofdehgeeoca: 'https://chromewebstore.google.com/detail/plifcjbfllcnlioifgfieofdehgeeoca/reviews',
+  fhmeflboljcgmljmbmdnpnjdfbgleeka: 'https://microsoftedge.microsoft.com/addons/detail/fhmeflboljcgmljmbmdnpnjdfbgleeka',
+  'chat2pdf@chat2pdf.dev': 'https://addons.mozilla.org/firefox/addon/chat2pdf-export/reviews/',
+};
+const nudge = document.querySelector<HTMLElement>('#nudge')!;
+/** Shown after a few good exports, never before the user has seen the product work, and never again once closed. */
+const NUDGE_AFTER = 3;
+
+async function countSuccess() {
+  const { exports = 0, nudged = false } = (await browser.storage.local.get(['exports', 'nudged'])) as { exports?: number; nudged?: boolean };
+  await browser.storage.local.set({ exports: exports + 1 });
+  const review = REVIEW_PAGES[browser.runtime.id];
+  if (nudged || exports + 1 < NUDGE_AFTER || !review) return;
+  document.querySelector<HTMLAnchorElement>('#rate')!.href = review;
+  nudge.hidden = false;
+}
+nudge.addEventListener('click', async (e) => {
+  if (!(e.target as HTMLElement).closest('a, button')) return;
+  await browser.storage.local.set({ nudged: true });
+  nudge.hidden = true;
 });
 
 const start = () => init().catch((e) => showStatus(String(e?.message ?? e), undefined, 'error'));

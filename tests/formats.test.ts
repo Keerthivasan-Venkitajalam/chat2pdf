@@ -11,6 +11,7 @@ import { renderJson, renderText } from '../src/export/data';
 import { renderDocx } from '../src/export/docx';
 import { renderHtml } from '../src/export/html';
 import { renderMarkdown } from '../src/export/markdown';
+import { emitTypst, newHealState } from '../src/export/typst/emit';
 import { documentLang, filterConversation } from '../src/model/filter';
 import { PROFILES } from '../src/model/reading';
 import { DEFAULT_OPTIONS, type Conversation, type ExportOptions } from '../src/model/types';
@@ -224,6 +225,34 @@ describe('choosing messages', () => {
     const filtered = filterConversation(conv, opts({ messageIds: ids }));
     expect(filtered.messages.map((m) => m.id)).toEqual(ids);
     expect(filterConversation(conv, opts({ messageIds: [] })).messages).toHaveLength(conv.messages.length);
+  });
+});
+
+describe('answers only and a page per question', () => {
+  it('drops the questions when asked', () => {
+    const conv = parseClaude(fixture('claude-conversation.json'));
+    const answers = filterConversation(conv, opts({ includeQuestions: false }));
+    expect(answers.messages.length).toBeGreaterThan(0);
+    expect(answers.messages.every((m) => m.role === 'assistant')).toBe(true);
+  });
+
+  it('starts every question after the first on a new page, in PDF and Word', async () => {
+    const conv = diagramChat(false);
+    const typst = (o: Partial<ExportOptions>) => emitTypst(conv, opts(o), {}, newHealState()).files['/main.typ'];
+    expect(typst({ pageBreaks: true }).match(/#pagebreak\(weak: true\)/g)).toHaveLength(1);
+    expect(typst({})).not.toContain('#pagebreak');
+    const xml = async (o: Partial<ExportOptions>) => strFromU8(unzipSync((await renderDocx(conv, opts(o))).bytes)['word/document.xml']);
+    expect((await xml({ pageBreaks: true })).match(/<w:pageBreakBefore\/>/g)).toHaveLength(1);
+    expect(await xml({})).not.toContain('pageBreakBefore');
+    const { pdf, fallbacks } = await renderPdf(conv, opts({ pageBreaks: true }), await nodeCompiler());
+    writeFileSync(join(OUT, 'sample-page-breaks.pdf'), pdf);
+    expect(fallbacks.messages).toBe(0);
+    expect(strFromU8(pdf).match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThanOrEqual(2);
+  }, 120_000);
+
+  it('tags Markdown for note apps', async () => {
+    const md = strFromU8((await renderMarkdown(diagramChat(false), opts())).bytes);
+    expect(md).toContain('tags: [ai-chat, claude]');
   });
 });
 

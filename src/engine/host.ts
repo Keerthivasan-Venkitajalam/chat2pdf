@@ -83,6 +83,10 @@ export function startEngineHost(save: SaveFile, onActivity: (active: number) => 
           if (chat) {
             collected.push({ chat, filename: out.filename, bytes: out.bytes, notes: out.notes });
             post({ kind: 'collected' });
+          } else if (options.clipboard) {
+            // "Copy": the page hands the HTML to the popup, which writes the clipboard.
+            for (const c of base64Chunks(out.bytes)) post({ kind: 'file', filename: out.filename, mimeType: out.mimeType, ...c });
+            post({ kind: 'done', filename: out.filename, notes: out.notes });
           } else await deliver(out, out.notes);
         } catch (e) {
           console.error('[Chat2PDF] export failed', e);

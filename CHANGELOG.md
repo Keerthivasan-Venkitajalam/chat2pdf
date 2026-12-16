@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
+### Added
+- **Copy**, next to Export: puts the chat on the clipboard as formatted text, to paste into Google Docs, Notion, Word or an email, with plain text for apps that don't take formatting. It uses the click itself to reach the clipboard, so it needs no new permission.
+- **Hide passwords & API keys** (on by default): API keys (OpenAI, Anthropic, GitHub, GitLab, AWS, Google, Slack, Stripe, Hugging Face and others), private key blocks, JSON web tokens, passwords in connection URLs and `.env` lines, and quoted values given to names like `password` or `api_key` become `[hidden secret]` in every format. Examples and placeholders (`YOUR_API_KEY`, `process.env.…`) are left alone. The export says how many were hidden.
+- **Your questions** switch: off exports only the answers, for study notes and handouts.
+- **New page for each question** in PDF and Word.
+- A one-time note after a few successful exports with links to rate Chat2PDF in the store it came from or to report a problem. Closing it hides it for good; nothing is counted outside your browser.
+- Markdown front matter gains `tags`, so exported chats are easy to find in Obsidian.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added
@@ -86,7 +96,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
 
-[Unreleased]: ../../compare/v0.5.0...HEAD
+[Unreleased]: ../../compare/v0.6.0...HEAD
+[0.6.0]: ../../compare/v0.5.0...v0.6.0
 [0.5.0]: ../../compare/v0.4.2...v0.5.0
 [0.4.2]: ../../compare/v0.4.1...v0.4.2
 [0.4.1]: ../../compare/v0.4.0...v0.4.1

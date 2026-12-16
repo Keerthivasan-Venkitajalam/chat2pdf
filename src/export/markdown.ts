@@ -19,7 +19,8 @@ export async function renderMarkdown(conv: Conversation, opts: ExportOptions): P
   if (conv.url) out.push(`url: ${yaml(conv.url)}`);
   if (conv.model) out.push(`model: ${yaml(conv.model)}`);
   if (conv.createdAt) out.push(`created: ${conv.createdAt}`);
-  out.push(`exported: ${new Date().toISOString()}`, '---', '', `# ${conv.title}`, '');
+  // Tags make exported chats easy to find in Obsidian and similar note apps.
+  out.push(`tags: [ai-chat, ${conv.source}]`, `exported: ${new Date().toISOString()}`, '---', '', `# ${conv.title}`, '');
 
   for (const m of conv.messages) {
     const who = m.role === 'user' ? 'You' : SOURCES[conv.source].assistant;
