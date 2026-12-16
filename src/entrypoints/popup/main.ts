@@ -522,6 +522,12 @@ new MutationObserver(() => (copyButton.disabled = button.disabled || batchRunnin
 function plainText(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   for (const el of doc.querySelectorAll('style, script, .anchor')) el.remove();
+  // Math as its TeX source, which reads better as text than MathML pieces.
+  for (const el of doc.querySelectorAll('math')) {
+    const tex = el.querySelector('annotation')?.textContent?.trim();
+    const dollars = el.getAttribute('display') === 'block' ? '$$' : '$';
+    el.replaceWith(tex ? dollars + tex + dollars : (el.textContent ?? ''));
+  }
   for (const el of doc.querySelectorAll('br')) el.replaceWith('\n');
   for (const el of doc.querySelectorAll('p, h1, h2, h3, h4, li, pre, tr, blockquote, figure, div')) el.append('\n');
   return (doc.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim();
