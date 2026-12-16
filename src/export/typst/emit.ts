@@ -5,7 +5,8 @@ import { diagramAsset, documentLang, formatBytes, formatDate, formatTime, hostna
 import { FONTS, measurePt, TINTS, wordAnchorRuns, type ReadingOptions } from '../../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../../model/types';
 import { langIcon, siteIcon, userIcon } from '../../brand';
-import { DARK_TM_THEME, monoTmTheme, TEMPLATE } from './template';
+import { STUDIO, studioApplies } from '../../model/looks';
+import { DARK_TM_THEME, monoTmTheme, studioTmTheme, TEMPLATE } from './template';
 
 /** An image ready to embed: its path in the compiler's virtual file system and pixel size. */
 export interface PreparedImage {
@@ -111,6 +112,7 @@ export function emitTypst(
   contents: ${opts.contents && conv.messages.filter((m) => m.role === 'user').length > 1},
   extra-fonts: ${extraFontFamilies.length ? arr(extraFontFamilies.map(tstr)) : '()'},
   reading: ${readingConfig(opts.reading, opts)},
+  studio: ${studioConfig(opts)},
 )
 `;
 
@@ -118,6 +120,7 @@ export function emitTypst(
   const binaries: Record<string, Uint8Array> = {
     '/themes/dark.tmTheme': enc.encode(DARK_TM_THEME),
     '/themes/mono.tmTheme': enc.encode(monoTmTheme(opts.theme === 'dark')),
+    '/themes/studio.tmTheme': enc.encode(studioTmTheme(opts.theme === 'dark')),
     '/icons/site.svg': enc.encode(siteIcon(conv.source, ink)),
     '/icons/user.svg': enc.encode(userIcon(opts.reading.minimal ? ink : dark ? '#7ea8ff' : '#2f6fdf')),
     ...Object.fromEntries(Object.entries(e.icons).map(([slug, svg]) => [`/icons/lang-${slug}.svg`, enc.encode(svg)])),
@@ -134,6 +137,15 @@ export function emitTypst(
     fragLine0,
     messageLines,
   };
+}
+
+/** The Studio palette as a Typst dictionary, or none for the classic look. */
+function studioConfig(opts: ExportOptions): string {
+  if (!studioApplies(opts)) return 'none';
+  const p = STUDIO[opts.theme === 'dark' ? 'dark' : 'light'];
+  return `(${Object.entries(p)
+    .map(([k, v]) => `${k}: rgb(${tstr(v)})`)
+    .join(', ')})`;
 }
 
 /** Body size in points at 100% for each font (OpenDyslexic's letters run large). */

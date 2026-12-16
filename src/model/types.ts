@@ -1,6 +1,7 @@
 // The site-neutral conversation model. Site adapters (ChatGPT, Claude, Gemini,
 // Perplexity, Grok, DeepSeek) produce it; exporters (PDF, Word, Markdown) only ever read it.
 
+import type { Look } from './looks';
 import { DEFAULT_READING, type ReadingOptions } from './reading';
 
 export type Role = 'user' | 'assistant';
@@ -87,6 +88,8 @@ export interface ExportOptions {
   format: Format;
   theme: 'light' | 'dark';
   paper: 'a4' | 'us-letter';
+  /** Classic, or Studio: the Rune / OpenCode design language (see looks.ts). */
+  look: Look;
   /** Font, spacing, colour and layout for comfortable reading (see reading.ts). */
   reading: ReadingOptions;
   includeReasoning: boolean;
@@ -114,6 +117,7 @@ export const DEFAULT_OPTIONS: ExportOptions = {
   format: 'pdf',
   theme: 'light',
   paper: 'a4',
+  look: 'classic',
   reading: DEFAULT_READING,
   includeReasoning: false,
   includeToolCalls: true,

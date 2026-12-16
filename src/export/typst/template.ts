@@ -1,3 +1,5 @@
+import { STUDIO, STUDIO_SYNTAX } from '../../model/looks';
+
 // The Typst layer of the PDF design. Generated documents import it; all user
 // content reaches it as strings or as content built from strings, never as
 // markup. Colours, fonts and reading-comfort settings come from /config.typ,
@@ -8,8 +10,17 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
 #let rd = cfg.reading
 #let dark = cfg.theme == "dark"
 #let hc = rd.high-contrast
+// The Studio look (Rune's OpenCode design); none for the classic look. See src/model/looks.ts.
+#let studio = cfg.studio != none
 #let ink = if dark { if hc { white } else { rgb("#e6e7eb") } } else { if hc { black } else { rgb("#1f2328") } }
-#let pal = if dark {(
+#let pal = if studio {(
+  // A reading tint, when chosen, stays the page colour.
+  page: if not dark and rd.page-fill != rgb("#ffffff") { rd.page-fill } else { cfg.studio.page }, text: cfg.studio.ink,
+  muted: cfg.studio.muted, faint: cfg.studio.faint, border: cfg.studio.border, subtle: cfg.studio.raised,
+  user-bg: cfg.studio.raised, code-bg: cfg.studio.raised, code-head: cfg.studio.inset,
+  accent: cfg.studio.accent, user-accent: cfg.studio.ink, link: cfg.studio.link, quote: cfg.studio.border,
+  reason-bg: cfg.studio.raised, avatar-bg: cfg.studio.raised, user-avatar: cfg.studio.raised,
+)} else if dark {(
   page: if hc { black } else { rgb("#17181c") }, text: ink,
   muted: if hc { rgb("#e0e0e0") } else { rgb("#a0a3ad") }, faint: if hc { rgb("#cfcfcf") } else { rgb("#71747e") },
   border: if hc { rgb("#9a9a9a") } else { rgb("#30333b") }, subtle: white.transparentize(94%),
@@ -34,7 +45,9 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
 #let mono = ("JetBrains Mono", "Twitter Color Emoji", ..cfg.extra-fonts, "Libertinus Serif")
 // Titles, names and headings: Inter Tight, the display cut of Inter. Reading-comfort
 // fonts are kept everywhere so their letter shapes stay consistent.
-#let display = if rd.family == "Inter" { ("Inter Tight", ..fallbacks) } else { (rd.family, ..fallbacks) }
+#let display = if studio and rd.family == "Inter" { ("Inter", ..fallbacks) } else if rd.family == "Inter" { ("Inter Tight", ..fallbacks) } else { (rd.family, ..fallbacks) }
+/// Studio labels: small monospace capitals, as OpenCode shows names and metadata.
+#let studio-label(s, fill: auto) = text(font: mono, size: 0.72em, weight: 500, tracking: 0.06em, fill: if fill == auto { pal.muted } else { fill }, upper(s))
 #let display-tracking(t) = if rd.family == "Inter" and rd.tracking == 0em { t } else { rd.tracking }
 
 /// A logo sized to the text, sitting on the baseline like a glyph. Logos always sit next to the
@@ -81,7 +94,7 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
     stroke: 0.5pt + pal.border, radius: 6pt, {
       if lang-label != none or title != none {
         block(width: 100%, below: 0pt, fill: pal.code-head, inset: (x: 10pt, y: 5pt), radius: (top: 6pt),
-          text(0.74em, weight: 600, fill: pal.muted, grid(columns: (auto, 1fr, auto), align: horizon,
+          text(0.74em, weight: 600, fill: pal.muted, font: if studio { mono } else { (rd.family, ..fallbacks) }, grid(columns: (auto, 1fr, auto), align: horizon,
             if lang-label != none {
               if icon != none { logo(icon, size: 1.15em); h(0.5em) }
               lang-label
@@ -143,7 +156,7 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
   })
 
 #let sources-list(items) = block(width: 100%, above: 1em, below: 0.6em, {
-  text(0.74em, weight: 700, fill: pal.muted, tracking: 0.06em, "SOURCES")
+  if studio { studio-label("Sources") } else { text(0.74em, weight: 700, fill: pal.muted, tracking: 0.06em, "SOURCES") }
   v(2pt)
   set text(0.85em)
   enum(tight: true, ..items.map(((title, url, host)) => {
@@ -206,7 +219,13 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
       line(length: 100%, stroke: 0.6pt + pal.border)
       v(0.6em)
     }
-    if rd.minimal {
+    if studio {
+      grid(
+        columns: (auto, 1fr), column-gutter: 0.9em, align: horizon,
+        studio-label(label, fill: if role == "user" { pal.muted } else { pal.text }),
+        text(font: mono, 0.7em, fill: pal.faint, (model, time).filter(x => x != none).join("  ·  ")),
+      )
+    } else if rd.minimal {
       // Plain, predictable label: no avatar, no colour.
       text(0.95em, weight: 700, label + ":")
       h(0.6em)
@@ -234,7 +253,8 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
   heading(level: 1, outlined: role == "user", bookmarked: true,
     supplement: role-header(role, label, time, model), bookmark)
   if role == "user" {
-    block(width: 100%, breakable: true, fill: pal.user-bg, radius: 8pt, inset: (x: 1.1em, y: 0.95em), body)
+    block(width: 100%, breakable: true, fill: pal.user-bg, radius: if studio { 6pt } else { 8pt },
+      stroke: if studio { 0.5pt + pal.border } else { none }, inset: (x: 1.1em, y: 0.95em), body)
   } else {
     block(width: 100%, breakable: true, body)
   }
@@ -252,6 +272,7 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
     margin: (x: rd.margin-x, top: 2.3cm, bottom: 2.2cm),
     header: context if here().page() > 1 {
       set text(0.74em, fill: pal.faint)
+      set text(font: mono, 0.92em) if studio
       grid(columns: (1fr, auto), align: horizon, cfg.title-short,
         if rd.minimal { cfg.source-label } else { logo(cfg.site-icon, size: 1.05em); h(0.4em); cfg.source-label })
       v(-3pt)
@@ -259,6 +280,7 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
     },
     footer: context {
       set text(0.74em, fill: pal.faint)
+      set text(font: mono, 0.92em) if studio
       align(center, counter(page).display("1 / 1", both: true))
     },
   )
@@ -271,6 +293,8 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
   set raw(theme: "/themes/dark.tmTheme") if dark and not rd.minimal
   // Minimal design: code without syntax colours.
   set raw(theme: "/themes/mono.tmTheme") if rd.minimal
+  // Studio: Rune's syntax colours.
+  set raw(theme: "/themes/studio.tmTheme") if studio
   show math.equation: set text(font: ("New Computer Modern Math", "Twitter Color Emoji", ..cfg.extra-fonts), tracking: 0pt)
   show link: set text(fill: pal.link)
   show link: it => if hc { underline(it) } else { it }
@@ -289,7 +313,7 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
     if not rd.minimal {
       logo(cfg.site-icon, size: 1.25em)
       h(0.5em)
-      text(0.78em, weight: 600, fill: pal.accent, tracking: 0.1em, upper(cfg.source-label))
+      if studio { studio-label(cfg.source-label) } else { text(0.78em, weight: 600, fill: pal.accent, tracking: 0.1em, upper(cfg.source-label)) }
       v(0.7em)
     }
     {
@@ -336,6 +360,12 @@ export const DARK_TM_THEME = tmTheme('Chat2PDF Dark', '#1d1f25', '#d7dae0', [
   ['markup.heading', '#e06c75'],
   ['punctuation.definition.string', '#98c379'],
 ]);
+
+/** Rune's syntax colours for the Studio look. */
+export function studioTmTheme(dark: boolean): string {
+  const p = dark ? STUDIO.dark : STUDIO.light;
+  return tmTheme('Chat2PDF Studio', p.raised, p.ink, STUDIO_SYNTAX[dark ? 'dark' : 'light']);
+}
 
 /** No colours, only weight for keywords and muted comments: for the minimal design. */
 export function monoTmTheme(dark: boolean): string {

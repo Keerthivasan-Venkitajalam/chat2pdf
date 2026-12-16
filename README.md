@@ -58,6 +58,8 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 - **Reading comfort** for dyslexia, ADHD, low vision and visual stress, based on published guidance.
 - **Your whole history.** Search and export everything in the data export that ChatGPT or Claude emails you.
 - **Notes-ready Markdown** with front matter and tags, for Obsidian and other note apps.
+- **Two looks.** Classic, or Studio: the clean, neutral design of [Rune](https://github.com/anomalyco/rune), the UI toolkit from the makers of OpenCode, with its syntax colours and monospace labels, in PDF, Word and web pages.
+- **Spring motion** in the popup and in exported web pages, using Rune's own spring presets: things move with momentum and reverse smoothly when interrupted, and stay still when your system asks for reduced motion.
 
 ## Sites
 

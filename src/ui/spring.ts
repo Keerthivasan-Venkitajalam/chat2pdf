@@ -18,13 +18,16 @@ export interface SpringParams {
   bounce: number;
 }
 
+/** Rune's motion tokens (crates/rune-motion/src/tokens.rs in github.com/anomalyco/rune). */
 export const SPRINGS = {
-  /** Controls that follow a choice: selection thumbs, switches. */
-  snappy: { duration: 0.35, bounce: 0.15 },
-  /** Panels, progress, anything that changes size. */
-  smooth: { duration: 0.5, bounce: 0 },
-  /** Things that arrive: cards, confirmations. */
-  bouncy: { duration: 0.5, bounce: 0.3 },
+  /** SNAP: controls that follow a choice, such as switches and chevrons. */
+  snappy: { duration: 0.25, bounce: 0 },
+  /** MORPH: a shape that moves to a new place, such as a selection thumb. */
+  morph: { duration: 0.3, bounce: 0.16 },
+  /** REFLOW: panels, progress, anything that changes size. */
+  smooth: { duration: 0.4, bounce: 0 },
+  /** POP: things that arrive, such as cards and confirmations. */
+  bouncy: { duration: 0.25, bounce: 0.15 },
 } satisfies Record<string, SpringParams>;
 
 /** Angular frequency and damping ratio for SwiftUI-style parameters. */

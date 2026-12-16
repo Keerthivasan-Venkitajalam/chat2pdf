@@ -253,7 +253,7 @@ when.addEventListener('change', showList);
 
 let options: ExportOptions = storedOptions(undefined);
 const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement & HTMLSelectElement;
-const CHOICES = ['format', 'theme', 'paper'] as const;
+const CHOICES = ['format', 'theme', 'look', 'paper'] as const;
 const SWITCHES = ['includeQuestions', 'includeReasoning', 'includeToolCalls', 'includeTimestamps', 'pageBreaks', 'hideSecrets'] as const;
 
 async function loadSettings() {

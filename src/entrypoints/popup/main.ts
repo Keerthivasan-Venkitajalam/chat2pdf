@@ -49,6 +49,7 @@ function readForm(): ExportOptions {
   return {
     format: FORMATS.includes(format) ? format : 'pdf',
     theme: data.get('theme') === 'dark' ? 'dark' : 'light',
+    look: data.get('look') === 'studio' ? 'studio' : 'classic',
     paper: data.get('paper') === 'us-letter' ? 'us-letter' : 'a4',
     includeReasoning: checked('includeReasoning'),
     includeToolCalls: checked('includeToolCalls'),

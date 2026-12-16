@@ -145,7 +145,7 @@ h1 {
   background: var(--thumb);
   box-shadow: var(--thumb-shadow);
   transform: translateX(calc(100% * var(--i)));
-  transition: transform var(--spring-snappy-duration, 0.3s) var(--spring-snappy, cubic-bezier(0.3, 0.7, 0.2, 1));
+  transition: transform var(--spring-morph-duration, 0.3s) var(--spring-morph, cubic-bezier(0.3, 0.7, 0.2, 1));
 }
 .segmented label {
   position: relative;

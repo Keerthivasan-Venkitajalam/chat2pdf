@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
+### Added
+- **Studio look** for PDF, Word and web pages, beside Classic: the design language of Rune, the UI toolkit from the makers of OpenCode, taken from its OpenCode theme. Neutral greys, its interactive blue and its syntax colours, small radii, outlined question cards, and names, times and labels in small monospace capitals. Body text stays proportional (Inter or your reading font), since that reads faster than monospace; light is the default because dark-on-light reads better in print and for most low-vision readers. High contrast and the minimal design still take precedence.
+- **Spring motion**, after Rune's physics model: springs set by duration and bounce, using Rune's own presets (SNAP, MORPH, REFLOW, POP), that keep their momentum when interrupted. In the popup the selection thumbs, switches and chevrons spring; panels (Customise, the message picker, the chat list) grow and shrink and reverse smoothly half-way; the progress bar glides instead of jumping; status and rating cards spring in. In exported web pages, reasoning and diagram-source sections open and close with a spring and copy buttons pop. Everything stops when the system asks for reduced motion.
+
 ## [0.6.0] - 2026-12-17
 
 ### Added
@@ -96,7 +102,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
 
-[Unreleased]: ../../compare/v0.6.0...HEAD
+[Unreleased]: ../../compare/v0.7.0...HEAD
+[0.7.0]: ../../compare/v0.6.0...v0.7.0
 [0.6.0]: ../../compare/v0.5.0...v0.6.0
 [0.5.0]: ../../compare/v0.4.2...v0.5.0
 [0.4.2]: ../../compare/v0.4.1...v0.4.2

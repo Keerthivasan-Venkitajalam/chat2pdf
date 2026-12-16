@@ -1,3 +1,4 @@
+import { studioApplies } from '../../model/looks';
 import {
   AlignmentType,
   BorderStyle,
@@ -47,6 +48,8 @@ interface Palette {
 }
 const NORMAL: Palette = { grey: '59636E', faint: '8C959F', border: 'D0D7DE', ink: '1F2328' };
 const HIGH_CONTRAST: Palette = { grey: '262626', faint: '3A3A3A', border: '4A4A4A', ink: '000000' };
+/** The Studio look: Rune's OpenCode greys (see src/model/looks.ts). */
+const STUDIO_PAL: Palette = { grey: '6F6F6F', faint: '8F8F8F', border: 'DBDBDB', ink: '171717' };
 const PAGE = { a4: { width: 11906, height: 16838 }, 'us-letter': { width: 12240, height: 15840 } }; // twips
 const BODY_WIDTH_PX = 600; // ~6.25 in at 96 dpi
 
@@ -92,10 +95,11 @@ export async function renderDocx(
   const site = SOURCES[conv.source];
   const images = await prepareImages(conv, convertImage);
   const r = opts.reading;
-  const pal = r.highContrast ? HIGH_CONTRAST : NORMAL;
-  const w = new Writer(images, site.accent.slice(1), pal, r);
+  const studio = studioApplies(opts);
+  const pal = r.highContrast ? HIGH_CONTRAST : studio ? STUDIO_PAL : NORMAL;
+  const w = new Writer(images, studio ? STUDIO_PAL.ink : site.accent.slice(1), pal, r, studio);
   if (opts.renderDiagrams) w.diagramFor = (lang, code) => diagramAsset(conv, lang, code)?.id;
-  if (rasterise && !r.minimal) {
+  if (rasterise && !r.minimal && !studio) {
     const enc = new TextEncoder();
     const logo = async (svg: string): Promise<Logo | undefined> => {
       try {
@@ -329,6 +333,8 @@ class Writer {
     private accent: string,
     private pal: Palette,
     private reading: ExportOptions['reading'],
+    /** Studio look: names in small monospace capitals, no avatars. */
+    private studio = false,
   ) {}
 
   /** Prose runs, with bold word anchors when that setting is on. */
@@ -344,15 +350,24 @@ class Writer {
       .filter(Boolean)
       .join('  ·  ');
     const color = this.reading.minimal ? this.pal.ink : user ? '2F6FDF' : this.accent;
-    const heading = new Paragraph({
-      heading: HeadingLevel.HEADING_1,
-      pageBreakBefore: newPage,
-      children: [
-        ...this.logo(user ? 'user' : 'site', 20),
-        new TextRun({ text: this.reading.minimal ? `${label}:` : label, color }),
-        ...(meta ? [new TextRun({ text: `   ${meta}`, color: this.pal.faint, size: 16, bold: false })] : []),
-      ],
-    });
+    const heading = this.studio
+      ? new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          pageBreakBefore: newPage,
+          children: [
+            new TextRun({ text: label.toUpperCase(), font: MONO, size: 16, bold: false, characterSpacing: 20, color: user ? this.pal.grey : this.pal.ink }),
+            ...(meta ? [new TextRun({ text: `   ${meta}`, font: MONO, color: this.pal.faint, size: 15, bold: false })] : []),
+          ],
+        })
+      : new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          pageBreakBefore: newPage,
+          children: [
+            ...this.logo(user ? 'user' : 'site', 20),
+            new TextRun({ text: this.reading.minimal ? `${label}:` : label, color }),
+            ...(meta ? [new TextRun({ text: `   ${meta}`, color: this.pal.faint, size: 16, bold: false })] : []),
+          ],
+        });
     return [...(this.reading.separateTurns ? [rule(this.pal.border)] : []), heading, ...m.blocks.flatMap((b) => this.block(b))];
   }
 
@@ -387,8 +402,9 @@ class Writer {
           this.para(
             chunk.split('\n').flatMap((line, i) => [...(i ? [new TextRun({ break: 1 })] : []), ...this.prose(line, {})]),
             {
-              shading: { type: ShadingType.CLEAR, color: 'auto', fill: USER_FILL },
-              border: { left: { style: BorderStyle.SINGLE, size: 18, color: '2F6FDF', space: 8 } },
+              // Studio: a neutral card, as Rune draws a raised surface; classic: a blue-tinted quote.
+              shading: { type: ShadingType.CLEAR, color: 'auto', fill: this.studio ? 'F3F3F3' : USER_FILL },
+              border: { left: { style: BorderStyle.SINGLE, size: this.studio ? 6 : 18, color: this.studio ? 'DBDBDB' : '2F6FDF', space: 8 } },
             },
           ),
         );

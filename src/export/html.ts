@@ -4,6 +4,8 @@ import { common, createLowlight } from 'lowlight';
 import type { Code, Image, Link } from 'mdast';
 import type { InlineMath, Math as MathNode } from 'mdast-util-math';
 import { toHast, type State } from 'mdast-util-to-hast';
+import { STUDIO, STUDIO_SYNTAX, type StudioPalette, studioApplies } from '../model/looks';
+import { SPRINGS, springEasing } from '../ui/spring';
 import temml from 'temml';
 import { langIcon, siteIcon, svgDataUrl, userIcon } from '../brand';
 import { sniffImage } from '../engine/images';
@@ -62,7 +64,7 @@ export function renderHtml(conv: Conversation, opts: ExportOptions, fonts?: Html
 <style>${fontFaces(r, fonts)}${css(r, opts, site.accent, site.accentDark)}</style>
 <link rel="icon" href="${svgDataUrl(siteIcon(conv.source, '#1f2328'))}">
 </head>
-<body class="${[r.minimal && 'minimal', r.boldEmphasis && 'bold-emph', r.highContrast && 'hc', r.separateTurns && 'separate'].filter(Boolean).join(' ')}">
+<body class="${[r.minimal && 'minimal', r.boldEmphasis && 'bold-emph', r.highContrast && 'hc', r.separateTurns && 'separate', studioApplies(opts) && 'studio'].filter(Boolean).join(' ')}">
 <a class="skip" href="#chat">Skip to the conversation</a>
 <div class="layout">
 <nav class="toc" aria-label="Questions in this conversation">
@@ -246,6 +248,44 @@ function fontFaces(r: ReadingOptions, fonts?: HtmlFonts): string {
   return out;
 }
 
+/** The Studio look (Rune's OpenCode design): palette, monospace labels and syntax colours. */
+function studioCss(r: ReadingOptions): string {
+  const vars = (p: StudioPalette) =>
+    `--page:${p.page};--ink:${p.ink};--muted:${p.muted};--border:${p.border};--subtle:${p.raised};--user:${p.raised};--code:${p.raised};--link:${p.link};--accent:${p.ink};--user-accent:${p.muted}${r.font === 'inter' ? ';--display:var(--font)' : ''}`;
+  const light = { ...STUDIO.light, page: r.tint === 'none' ? STUDIO.light.page : TINTS[r.tint].hex };
+  const syntax = (rules: string[][], prefix: string) =>
+    rules
+      .map(([scope, color]) => {
+        const classes = HLJS_SCOPES[scope];
+        return classes ? classes.map((c) => `${prefix}.studio .hljs-${c}{color:${color}}`).join('') : '';
+      })
+      .join('');
+  const mono = '"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+  return `:root{${vars(light)}}[data-theme=dark]{${vars(STUDIO.dark)}}
+.studio .avatar{display:none}
+.studio .who{font-family:${mono};text-transform:uppercase;letter-spacing:.06em;font-size:.74em;font-weight:500;color:var(--ink);gap:.9rem}
+.studio .who .name{font-family:inherit;font-weight:500}.studio .user .who{color:var(--muted)}
+.studio .who time,.studio .tag{font-family:inherit;text-transform:none;letter-spacing:0}
+.studio .user .body{border:1px solid var(--border);border-radius:8px}
+.studio .kicker{font-family:${mono};color:var(--muted);font-weight:500;letter-spacing:.06em}
+.studio .doc-head{border-bottom:1px solid var(--border)}
+.studio .toc-title{font-family:${mono};font-weight:500}
+.studio .code,.studio .document{border-radius:6px}.studio .code-head{font-family:${mono}}
+${syntax(STUDIO_SYNTAX.light, '')}${syntax(STUDIO_SYNTAX.dark, '[data-theme=dark] ')}`;
+}
+
+/** highlight.js classes for each TextMate scope group in STUDIO_SYNTAX. */
+const HLJS_SCOPES: Record<string, string[]> = {
+  comment: ['comment', 'quote'],
+  'string, string.quoted, punctuation.definition.string': ['string', 'regexp', 'addition'],
+  'constant.numeric, constant.language, constant.character, constant.other': ['number', 'literal', 'symbol'],
+  'keyword, keyword.control, keyword.operator.word, storage, storage.type, storage.modifier': ['keyword', 'selector-tag', 'built_in', 'doctag'],
+  'entity.name.function, support.function, meta.function-call': ['title', 'section'],
+  'entity.name.class, entity.name.type, support.class, support.type': ['type'],
+  'variable.other.property, support.variable.property, entity.other.attribute-name': ['attr', 'property', 'attribute', 'variable'],
+  'entity.name.tag, meta.tag': ['tag', 'name'],
+};
+
 function css(r: ReadingOptions, opts: ExportOptions, accent: string, accentDark: string): string {
   const family = FONTS[r.font].family;
   const stack = `"${family}", ${r.font === 'libertinus' ? 'Georgia, "Times New Roman", serif' : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'}`;
@@ -328,13 +368,29 @@ math[display=block]{overflow-x:auto;overflow-y:hidden;margin:.8em 0}
 .muted{color:var(--muted)}
 .missing{border:1px dashed var(--border);border-radius:6px;padding:.6em;color:var(--muted)}
 .doc-foot{margin-top:3rem;color:var(--muted);font-size:.78em}
-${opts.reading.minimal ? '' : HLJS}
+${opts.reading.minimal ? '' : HLJS}${studioApplies(opts) ? studioCss(opts.reading) : ''}
+.copy{transition:transform ${SPRINGS.bouncy.duration}s ${springEasing(SPRINGS.bouncy)}}.copy.done{transform:scale(1.08)}
+@media (prefers-reduced-motion:reduce){.copy{transition:none}}
 @media (max-width:52rem){.layout{grid-template-columns:1fr;gap:0}.toc{display:none}}
 @media print{.toc,.theme,.copy,.anchor,.skip{display:none!important}.layout{display:block;padding:0;max-width:none}
 html{background:var(--page);-webkit-print-color-adjust:exact;print-color-adjust:exact}details{display:block}details>summary{list-style:none}
 details:not([open])>*:not(summary){display:block}.turn{break-inside:auto}.who{break-after:avoid}a{text-decoration:none}}
 `;
 }
+
+/**
+ * Collapsible sections (reasoning, diagram source) open and close with Rune's REFLOW spring
+ * (0.4 s, no bounce: x(t) = (1 + ωt)·e^(−ωt)), continuing from wherever an interrupted motion is.
+ */
+const DETAILS_SPRING = `var W=${((2 * Math.PI) / SPRINGS.smooth.duration).toFixed(4)},still=matchMedia('(prefers-reduced-motion: reduce)');
+document.addEventListener('click',function(e){var s=e.target.closest&&e.target.closest('summary');if(!s||still.matches)return;var d=s.parentElement;if(d.tagName!=='DETAILS')return;
+e.preventDefault();var opening=!d.dataset.want?!d.open:d.dataset.want!=='open';d.dataset.want=opening?'open':'closed';
+var from=d.getBoundingClientRect().height;if(opening)d.open=true;d.style.height='';var cs=getComputedStyle(d),edge=parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth);
+var to=opening?d.scrollHeight+edge:s.offsetHeight+edge+parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
+d.style.overflow='hidden';d.style.height=from+'px';var t0=null,id=(d._spring||0)+1;d._spring=id;
+requestAnimationFrame(function f(t){if(d._spring!==id)return;if(t0===null)t0=t;var k=W*(t-t0)/1000,x=(1+k)*Math.exp(-k);
+d.style.height=(to+(from-to)*x)+'px';if(x>0.002){requestAnimationFrame(f);return}
+d.style.height='';d.style.overflow='';if(!opening)d.open=false;delete d.dataset.want})});`;
 
 // One Light / One Dark token colours (as in the PDF).
 const HLJS = `.hljs-comment,.hljs-quote{color:#6a737d;font-style:italic}.hljs-keyword,.hljs-selector-tag,.hljs-built_in,.hljs-doctag{color:#a626a4}
@@ -348,7 +404,8 @@ const HLJS = `.hljs-comment,.hljs-quote{color:#6a737d;font-style:italic}.hljs-ke
 const SCRIPT = `(function(){var d=document.documentElement;
 document.querySelector('.theme').addEventListener('click',function(){d.dataset.theme=d.dataset.theme==='dark'?'light':'dark'});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.copy');if(!b)return;
-var code=b.closest('.code').querySelector('code').innerText;navigator.clipboard.writeText(code).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)})});
+var code=b.closest('.code').querySelector('code').innerText;navigator.clipboard.writeText(code).then(function(){b.textContent='Copied';b.classList.add('done');setTimeout(function(){b.textContent='Copy';b.classList.remove('done')},1500)})});
+${DETAILS_SPRING}
 window.addEventListener('beforeprint',function(){document.querySelectorAll('details').forEach(function(x){x.dataset.wasOpen=x.open;x.open=true})});
 window.addEventListener('afterprint',function(){document.querySelectorAll('details').forEach(function(x){x.open=x.dataset.wasOpen==='true'})});})();`;
 
