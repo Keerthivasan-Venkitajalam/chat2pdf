@@ -12,6 +12,7 @@ ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to PDF, Word, web p
 [![Typst](https://img.shields.io/badge/Typst-WASM-239DAD?style=for-the-badge)](https://typst.app)
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/plifcjbfllcnlioifgfieofdehgeeoca?style=for-the-badge&logo=googlechrome&logoColor=white&label=Chrome%20Web%20Store&color=4285F4)](https://chromewebstore.google.com/detail/plifcjbfllcnlioifgfieofdehgeeoca)
 [![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-in%20review-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/chat2pdf-export/)
+[![Edge Add-ons](https://img.shields.io/badge/Edge%20Add--ons-in%20review-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white)](https://microsoftedge.microsoft.com/addons/detail/fhmeflboljcgmljmbmdnpnjdfbgleeka)
 [![CI](https://img.shields.io/github/actions/workflow/status/Keerthivasan-Venkitajalam/chat2pdf/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/Keerthivasan-Venkitajalam/chat2pdf/actions/workflows/ci.yml)
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-1F6FEB?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik00IDRoMTF2MmgtMTF6TTQgOWgxNnYyaC0xNnpNNCAxNGgxNnYyaC0xNnpNNCAxOWgxMXYyaC0xMXoiLz48L3N2Zz4=&logoColor=white)](https://deepwiki.com/Keerthivasan-Venkitajalam/chat2pdf)
 
@@ -128,7 +129,7 @@ In Word files, the chosen font is **embedded** so the document looks the same on
 
 **As an extension**, to export the chat you have open:
 
-- **From the stores:** [Chrome Web Store](https://chromewebstore.google.com/detail/plifcjbfllcnlioifgfieofdehgeeoca) (Chrome, Brave, Opera, and Edge with *Allow extensions from other stores*). [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/chat2pdf-export/) and Microsoft Edge Add-ons have version 0.5.0 in review; until they approve it, install it from the release:
+- **From the stores:** [Chrome Web Store](https://chromewebstore.google.com/detail/plifcjbfllcnlioifgfieofdehgeeoca) (Chrome, Brave, Opera, and Edge with *Allow extensions from other stores*). [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/chat2pdf-export/) and [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/fhmeflboljcgmljmbmdnpnjdfbgleeka) have version 0.5.0 in review (the links work once approved); until they approve it, install it from the release:
 - **Chrome, Edge, Brave, Opera:** download `chat2pdf-…-chrome.zip` from the [latest release](https://github.com/Keerthivasan-Venkitajalam/chat2pdf/releases/latest) and unpack it. Open `chrome://extensions`, turn on Developer mode, choose *Load unpacked* and pick the folder.
 - **Firefox (140 or later):** download `chat2pdf-…-firefox.zip`, open `about:debugging` → This Firefox → Load Temporary Add-on, and pick the ZIP. Firefox forgets temporary add-ons when it closes; a permanent install needs the version signed by Mozilla.
 - **Safari (macOS):** build it from source (below), run `xcrun safari-web-extension-converter .output/safari-mv2`, build the generated Xcode project and enable the extension in Safari's settings.

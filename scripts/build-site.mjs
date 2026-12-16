@@ -17,11 +17,11 @@ const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'out', 'site');
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const REPO = 'https://github.com/Keerthivasan-Venkitajalam/chat2pdf';
-/** Store pages. A button appears on the landing page once its address is filled in. */
+/** Store pages. A button appears on the landing page once the store has approved the listing (`live`). */
 const STORES = [
-  ['Add to Chrome', 'https://chromewebstore.google.com/detail/plifcjbfllcnlioifgfieofdehgeeoca'],
-  ['Add to Firefox', ''],
-  ['Add to Edge', ''],
+  { name: 'Add to Chrome', url: 'https://chromewebstore.google.com/detail/plifcjbfllcnlioifgfieofdehgeeoca', live: true },
+  { name: 'Add to Firefox', url: 'https://addons.mozilla.org/firefox/addon/chat2pdf-export/', live: false },
+  { name: 'Add to Edge', url: 'https://microsoftedge.microsoft.com/addons/detail/fhmeflboljcgmljmbmdnpnjdfbgleeka', live: false },
 ];
 
 if (!existsSync(join(ROOT, 'public', 'fonts', 'Inter-Regular.ttf'))) throw new Error('Run "npm run fonts" first');
@@ -81,7 +81,7 @@ writeFileSync(join(OUT, 'app', 'sample', 'claude.zip'), claudeExport());
 
 // ---- the landing page and the privacy policy -------------------------------------
 cpSync(join(ROOT, 'site'), OUT, { recursive: true });
-const stores = STORES.filter(([, url]) => url).map(([name, url]) => `<a class="btn" href="${url}">${name}</a>`);
+const stores = STORES.filter((store) => store.live).map(({ name, url }) => `<a class="btn" href="${url}">${name}</a>`);
 // Until every store lists it, the release stays one click away for the other browsers.
 if (stores.length < STORES.length) stores.push(`<a class="btn" href="${REPO}/releases/latest">${stores.length ? 'Other browsers' : 'Get the extension'}</a>`);
 const buttons = stores.join('\n      ');
