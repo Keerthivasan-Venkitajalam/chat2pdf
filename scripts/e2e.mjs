@@ -283,7 +283,13 @@ try {
   }
 
   // ---- Copy: rich text on the clipboard, for Docs, Notion, Word ----
-  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `chrome-extension://${extId}` });
+  // Extension pages can't be granted clipboard access in automation, so record what the popup writes.
+  await popup.evaluate(() => {
+    navigator.clipboard.write = async ([item]) => {
+      const read = async (type) => (item.types.includes(type) ? (await item.getType(type)).text() : '');
+      window.__clip = { types: item.types, html: await read('text/html'), text: await read('text/plain') };
+    };
+  });
   await popup.click('#copy');
   let copyState;
   for (let i = 0; i < 300 && !['done', 'error'].includes(copyState); i++) {
@@ -291,11 +297,7 @@ try {
     copyState = await popup.getAttribute('#status', 'data-state');
   }
   check(copyState === 'done', `Copy: ${await popup.textContent('#status .msg')}`);
-  const clip = await popup.evaluate(async () => {
-    const [item] = await navigator.clipboard.read();
-    const read = async (type) => (item.types.includes(type) ? (await item.getType(type)).text() : '');
-    return { types: item.types, html: await read('text/html'), text: await read('text/plain') };
-  });
+  const clip = await popup.evaluate(() => window.__clip ?? { html: '', text: '' });
   check(clip.html.includes('softmax') && clip.html.includes('<h1'), 'Copy puts the chat on the clipboard as HTML');
   check(!clip.html.includes('@font-face'), 'Copy leaves fonts out of the clipboard');
   check(clip.text.includes('softmax') && !clip.text.includes('<'), 'Copy also puts plain text on the clipboard');
