@@ -300,7 +300,10 @@ try {
   const clip = await popup.evaluate(() => window.__clip ?? { html: '', text: '' });
   check(clip.html.includes('softmax') && clip.html.includes('<h1'), 'Copy puts the chat on the clipboard as HTML');
   check(!clip.html.includes('@font-face'), 'Copy leaves fonts out of the clipboard');
-  check(clip.text.includes('softmax') && !/<(h1|p|div|math|span)\b/.test(clip.text), `Copy also puts plain text on the clipboard (${clip.text.length} characters)`);
+  check(
+    clip.text.includes('softmax') && !/<(h1|p|div|math|span)\b/.test(clip.text),
+    `Copy also puts plain text on the clipboard (${clip.text.length} characters)`,
+  );
   check(/\$[^$\n]*\\[a-z]+/.test(clip.text), 'plain text keeps math as TeX');
 
   // ---- Reading comfort ----
