@@ -105,3 +105,71 @@ The proposed idea is to run Valkey and ClamAV centrally.
 \`\`\`
 
 Inline code stays too: \`<badge>x</badge>\`.`;
+
+/** The shape of a live answer (December 2026): results keyed by id, no positions recorded. */
+export const LOGO_CARD = `### Valkey
+
+<row align="center" gap={3}>
+  <AsyncImage query="Valkey open source key value database logo" aspectRatio="1:1" maxWidth="76px" radius="lg"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Valkey" category="software" disambig="Open-source in-memory key-value database"/>**
+    <text color="secondary" size="xs">Open-source Redis-compatible database</text>
+    <text size="sm">Caching, queues, sessions and other in-memory workloads.</text>
+  </box>
+</row>
+
+Valkey keeps compatibility with Redis OSS 7.2. <Cite refs={["turn961530search15","turn961530search4"]}/>
+
+See <Link ref="turn375274search1" title="AWS Site-to-Site VPN"/>.
+
+<CodeBlock language="mermaid" editable>
+flowchart TD
+    A[User uploads file] --> B[Store in quarantine]
+    B --> C{Scan result}
+</CodeBlock>`;
+
+export const LOGO_CARD_META = {
+  content_references: [
+    { type: 'client_defined_widget', category: 'code_block', matched_text: '```mermaid\n\nflowchart TD\n    A[User uploads file]', start_idx: 0, end_idx: 10, refs: [], data: { content: 'flowchart TD' } },
+    { type: 'hidden', matched_text: '', start_idx: 0, end_idx: 0 },
+  ],
+  search_result_groups: [
+    {
+      domain: 'docs.aws.amazon.com',
+      entries: [{ url: 'https://docs.aws.amazon.com/vpn/latest/s2svpn/', title: 'AWS Site-to-Site VPN', ref_id: { turn_index: 375274, ref_type: 'search', ref_index: 1 } }],
+    },
+  ],
+  model_dil_v2: {
+    fallbackMarkdown: '# fallback',
+    appData: {
+      opGenui: {
+        componentResults: {
+          'a588d0a9-b3f2-5d84-b96a-e7dbc7573701': {
+            status: 'resolved',
+            state: {
+              frame_max_width: '76px',
+              images: [
+                {
+                  url: 'https://valkey.io/',
+                  content_url: 'https://images.openai.com/static-rsc-4/valkey-logo',
+                  image_search_query: 'Valkey open source key value database logo',
+                  title: 'Valkey',
+                },
+              ],
+            },
+          },
+          '0b1c': { status: 'resolved', state: { value: 'Valkey' } },
+          '9f2e': {
+            status: 'resolved',
+            state: {
+              items: [
+                { url: 'https://valkey.io/topics/migration/?utm_source=chatgpt.com', ref_id: 'turn961530search15', title: 'Migration', source_label: 'Valkey' },
+                { url: 'https://valkey.io/docs/?utm_source=chatgpt.com', ref_id: 'turn961530search4', title: 'Docs', source_label: 'Valkey' },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
+};

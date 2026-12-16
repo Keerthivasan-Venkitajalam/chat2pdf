@@ -99,14 +99,14 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
 
 #let math-block(eq) = block(width: 100%, above: 0.85em, below: 0.85em, breakable: false, eq)
 
-#let img-block(img, w, h, caption: none, fill: none) = layout(size => {
+#let img-block(img, w, h, caption: none, fill: none, small: false) = layout(size => {
   let max-h = 430pt
   let width = if w == none { size.width } else {
     let limit = if h == none or h == 0 { size.width } else { calc.min(size.width, max-h * w / h) }
     calc.min(w * 0.75pt, limit)
   }
   block(width: 100%, above: 0.9em, below: 0.9em, breakable: false, {
-    align(center, box(radius: 6pt, clip: true, stroke: 0.5pt + pal.border, fill: fill, inset: if fill == none { 0pt } else { 8pt },
+    align(if small { left } else { center }, box(radius: 6pt, clip: true, stroke: 0.5pt + pal.border, fill: fill, inset: if fill == none { 0pt } else { 8pt },
       img(width: if fill == none { width } else { calc.max(10pt, width - 16pt) })))
     if caption != none and caption != "" {
       v(3pt)

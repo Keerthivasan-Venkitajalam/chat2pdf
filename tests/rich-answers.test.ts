@@ -15,7 +15,7 @@ import { renderHtml } from '../src/export/html';
 import { renderMarkdown } from '../src/export/markdown';
 import { filterConversation } from '../src/model/filter';
 import { type Conversation, DEFAULT_OPTIONS } from '../src/model/types';
-import { CLOUD, WHATSAPP } from './fixtures/genui-answers';
+import { CLOUD, LOGO_CARD, LOGO_CARD_META, WHATSAPP } from './fixtures/genui-answers';
 import { MERMAID_GALLERY } from './fixtures/mermaid-gallery';
 import { makePng, nodeCompiler, ROOT } from './helpers';
 
@@ -58,7 +58,7 @@ function chatgptJson(): ApiConversation {
   return {
     title: 'Rich answers',
     create_time: 1765800000,
-    current_node: 'm4',
+    current_node: 'm6',
     mapping: {
       m1: node('m1', null, 'user', 'How do I change the WhatsApp display name, and what does our cloud setup look like?'),
       m2: node('m2', 'm1', 'assistant', answer, {
@@ -123,6 +123,8 @@ function chatgptJson(): ApiConversation {
           .join('\n\n')}`,
         { model_slug: 'gpt-6' },
       ),
+      m5: node('m5', 'm4', 'user', 'Tell me about Valkey.'),
+      m6: node('m6', 'm5', 'assistant', LOGO_CARD, { ...LOGO_CARD_META, model_slug: 'gpt-6' }),
     },
   } as ApiConversation;
 }
@@ -173,6 +175,7 @@ describe('rich answers', () => {
   it('renders every format without raw tags', async () => {
     const conv = parseConversation(chatgptJson());
     for (const a of Object.values(conv.assets)) if (a.pointer === IMG) a.data = makePng(640, 360, 200);
+    for (const a of Object.values(conv.assets)) if (a.pointer?.endsWith('valkey-logo')) a.data = makePng(500, 500, 0);
     const drawn = attachDiagrams(conv);
     const opts = { ...DEFAULT_OPTIONS, renderDiagrams: true };
     const filtered = filterConversation(conv, opts);

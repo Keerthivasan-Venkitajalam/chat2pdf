@@ -132,6 +132,8 @@ export interface WebImage {
   title?: string;
   /** The page the picture was found on. */
   page?: string;
+  /** The width ChatGPT showed it at, in CSS pixels (maxWidth="76px" for logos). */
+  width?: number;
 }
 
 interface Ctx {
@@ -139,13 +141,15 @@ interface Ctx {
   sources: SourceLink[];
   /** What ChatGPT resolved a tag to, by the id stampComponents put on it. */
   component?: (id: string) => ComponentResult | undefined;
+  /** Every resolved component, for matching a tag by its content when no position is recorded. */
+  results?: ComponentResult[];
   /** Registers a web image and returns the Markdown that stands for it. */
   image?: (img: WebImage) => string;
 }
 
 /** The `state` of an entry in metadata.model_dil_v2.appData.opGenui.componentResults. */
 export interface ComponentResult {
-  images?: Array<{ content_url?: string; url?: string; title?: string }>;
+  images?: Array<{ content_url?: string; url?: string; title?: string; image_search_query?: string }>;
   items?: Array<{ title?: string; url?: string; source_label?: string }>;
   url?: string;
   title?: string;
@@ -159,7 +163,10 @@ const STAMP = 'data-c2p';
  * once the text is edited, so this stamps an id attribute on each tag first; the
  * converter then reads the result by that id.
  */
-export function stampComponents(text: string, meta: Record<string, any>): { text: string; lookup: (id: string) => ComponentResult | undefined } {
+export function stampComponents(
+  text: string,
+  meta: Record<string, any>,
+): { text: string; lookup: (id: string) => ComponentResult | undefined; results: ComponentResult[] } {
   const comps: any[] = Array.isArray(meta?.genui_components) ? meta.genui_components : [];
   const results: Record<string, any> = meta?.model_dil_v2?.appData?.opGenui?.componentResults ?? {};
   const byId = new Map<string, ComponentResult>();
@@ -183,7 +190,10 @@ export function stampComponents(text: string, meta: Record<string, any>): { text
     byId.set(id, state);
     out = `${out.slice(0, at + m[0].length)} ${STAMP}="${id}"${out.slice(at + m[0].length)}`;
   }
-  return { text: out, lookup: (id) => byId.get(id) };
+  const all = Object.values(results)
+    .map((r) => r?.state)
+    .filter((st): st is ComponentResult => !!st && typeof st === 'object');
+  return { text: out, lookup: (id) => byId.get(id), results: all };
 }
 
 function resultOf(el: El, ctx: Ctx): ComponentResult | undefined {
@@ -193,15 +203,25 @@ function resultOf(el: El, ctx: Ctx): ComponentResult | undefined {
 
 /** The images an <AsyncImage> or <AsyncImageGroup> resolved to, as Markdown placeholders. */
 function images(el: El, ctx: Ctx): string {
-  const found = resultOf(el, ctx)?.images ?? [];
-  const query = Array.isArray(el.attrs.query) ? str(el.attrs.query[0]) : str(el.attrs.query);
+  const queries = (Array.isArray(el.attrs.query) ? el.attrs.query : [el.attrs.query]).map(str).filter(Boolean);
+  const query = queries[0] ?? '';
+  // By recorded position when there is one; otherwise by the search query, which each found image keeps.
+  const found =
+    resultOf(el, ctx)?.images ?? (ctx.results ?? []).flatMap((r) => (r.images ?? []).filter((img) => queries.includes(str(img?.image_search_query))));
+  const width = px(el.attrs.maxWidth) ?? px(el.attrs.width);
   const out: string[] = [];
   for (const img of found) {
     if (typeof img?.content_url !== 'string' || !/^https:\/\//.test(img.content_url)) continue;
-    const md = ctx.image?.({ src: img.content_url, alt: query || str(img.title), title: str(img.title) || undefined, page: str(img.url) || undefined });
+    const md = ctx.image?.({ src: img.content_url, alt: query || str(img.title), title: str(img.title) || undefined, page: str(img.url) || undefined, width });
     if (md) out.push(md);
   }
   return out.join('\n\n');
+}
+
+/** "76px" or 76 as a number of pixels; percentages and other units mean no fixed size. */
+function px(v: unknown): number | undefined {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(px)?\s*$/.exec(String(v ?? ''));
+  return m ? Number(m[1]) : undefined;
 }
 
 /** Applies `fn` to the text between fenced code blocks; fences pass through. */
@@ -462,6 +482,12 @@ function renderBlock(el: El, ctx: Ctx): string {
       return t ? `*${t}*` : '';
     }
     case 'row': {
+      // A picture beside text (a logo card): the picture, then the text as its own paragraphs.
+      const pictures = el.children.filter((c): c is El => c.kind === 'el' && (c.name === 'AsyncImage' || c.name === 'Image' || c.name === 'AsyncImageGroup'));
+      if (pictures.length) {
+        const rest = el.children.filter((c) => !pictures.includes(c as El));
+        return [pictures.map((p) => images(p, ctx)).join('\n\n'), renderFlow(rest, ctx)].filter((x) => x.trim()).join('\n\n');
+      }
       // A row of cards reads better as a list; a row of words and badges as one line.
       const cards = el.children.filter((c) => c.kind === 'el' && CONTAINERS.has(c.name));
       if (cards.length >= 2) return bullets(cards as El[], ctx);
@@ -628,8 +654,10 @@ function renderInline(el: Node, ctx: Ctx): string {
     case 'spacer':
       return '';
     case 'Link': {
-      const resolved = resultOf(el, ctx);
-      const url = str(a.url) || str(a.href) || str(resolved?.url);
+      // <Link ref="turn0search1" title="…"/> points at a search result; others carry a url.
+      const byRef = typeof a.ref === 'string' ? ctx.resolve(a.ref) : undefined;
+      const resolved = resultOf(el, ctx) ?? (ctx.results ?? []).find((r) => typeof r.url === 'string' && r.title !== undefined && r.title === a.title);
+      const url = str(a.url) || str(a.href) || str(resolved?.url) || str(byRef?.url);
       const label =
         el.children
           .map((c) => renderInline(c, ctx))
@@ -694,7 +722,11 @@ function links(list: SourceLink[], ctx: Pick<Ctx, 'sources'>): string {
   const unique = list.filter((l, i) => list.findIndex((o) => o.url === l.url) === i);
   if (!unique.length) return '';
   ctx.sources.push(...unique);
-  return ` (${unique.map((l) => `[${site(l).replace(/[[\]]/g, '')}](${l.url})`).join(', ')})`;
+  // One chip per site, as ChatGPT shows them: "valkey.io +1" rather than the same name twice.
+  const bySite = new Map<string, SourceLink[]>();
+  for (const l of unique) bySite.set(site(l), [...(bySite.get(site(l)) ?? []), l]);
+  const chips = [...bySite].map(([name, ls]) => `[${name.replace(/[[\]]/g, '')}](${ls[0].url})${ls.length > 1 ? ` +${ls.length - 1}` : ''}`);
+  return ` (${chips.join(', ')})`;
 }
 
 function site(l: SourceLink): string {

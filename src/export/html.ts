@@ -122,7 +122,7 @@ function block(b: Block, ctx: Ctx): string {
     case 'output':
       return codeBlock('', b.text, ctx, b.title ?? 'Output');
     case 'image':
-      return figure(b.assetId, b.alt, b.caption, ctx);
+      return figure(b.assetId, b.alt, b.caption, ctx, b.width);
     case 'attachment':
       return `<p class="attachment"><span aria-hidden="true">📎</span> <strong>${esc(b.name)}</strong>${b.size ? ` <span class="muted">${esc(formatBytes(b.size))}</span>` : ''}</p>`;
     case 'reasoning':
@@ -139,11 +139,13 @@ function block(b: Block, ctx: Ctx): string {
   }
 }
 
-function figure(assetId: string, alt: string | undefined, caption: string | undefined, ctx: Ctx): string {
+function figure(assetId: string, alt: string | undefined, caption: string | undefined, ctx: Ctx, width?: number): string {
   const asset = ctx.conv.assets[assetId];
   const name = alt || 'image';
   if (!asset?.data?.length) return `<p class="missing">Image not available: ${esc(name)}</p>`;
-  return `<figure><img src="${dataUrl(asset.data, asset.mimeType)}" alt="${esc(name)}" loading="lazy">${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
+  const size = width ? ` style="width:${Math.round(width)}px"` : '';
+  const align = width && width <= 160 ? ' style="text-align:left"' : '';
+  return `<figure${align}><img src="${dataUrl(asset.data, asset.mimeType)}" alt="${esc(name)}" loading="lazy"${size}>${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
 }
 
 function codeBlock(lang: string, code: string, ctx: Ctx, title?: string): string {

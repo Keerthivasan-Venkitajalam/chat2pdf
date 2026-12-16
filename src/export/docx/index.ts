@@ -395,7 +395,7 @@ class Writer {
       case 'output':
         return this.code(b.text, '', b.title ?? 'Output');
       case 'image':
-        return this.image(b.assetId, b.alt, b.caption);
+        return this.image(b.assetId, b.alt, b.caption, b.width);
       case 'attachment':
         return [
           this.para([
@@ -471,10 +471,10 @@ class Writer {
     ];
   }
 
-  private image(assetId: string, alt?: string, caption?: string): Doc {
+  private image(assetId: string, alt?: string, caption?: string, display?: number): Doc {
     const img = this.images[assetId];
     if (!img) return [this.para([new TextRun({ text: `[Image not available: ${alt ?? 'image'}]`, italics: true, color: this.pal.grey })])];
-    const scale = Math.min(1, BODY_WIDTH_PX / img.width, 520 / img.height);
+    const scale = Math.min(1, BODY_WIDTH_PX / img.width, 520 / img.height, display ? display / img.width : 1);
     return [
       this.para(
         [
@@ -485,7 +485,7 @@ class Writer {
             altText: { name: alt ?? 'image', description: alt ?? '', title: alt ?? '' },
           }),
         ],
-        { alignment: AlignmentType.CENTER },
+        { alignment: display && display <= 160 ? AlignmentType.LEFT : AlignmentType.CENTER },
       ),
       ...(caption ? [this.para([new TextRun({ text: caption, color: this.pal.grey, size: 16 })], { alignment: AlignmentType.CENTER })] : []),
     ];

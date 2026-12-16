@@ -46,7 +46,8 @@ export type Block =
   | { type: 'text'; text: string }
   | { type: 'code'; language: string; code: string; title?: string; tool?: boolean }
   | { type: 'output'; text: string; title?: string; tool?: boolean }
-  | { type: 'image'; assetId: string; alt?: string; caption?: string }
+  /** `width`: the size the chat showed it at, in CSS pixels (a 76 px logo stays a logo). */
+  | { type: 'image'; assetId: string; alt?: string; caption?: string; width?: number }
   | { type: 'attachment'; name: string; mimeType?: string; size?: number }
   | { type: 'reasoning'; title?: string; text: string }
   /** Long-form documents: ChatGPT canvas, Claude artifacts. */

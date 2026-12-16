@@ -255,7 +255,7 @@ function answerBlocks(text: string, meta: Record<string, any>, resolve: RefResol
     const asset = registerAsset(assets, img.src, { name: img.title || img.alt || 'Image', mime_type: 'image/jpeg' });
     return `\u0001img:${found.push({ asset, img }) - 1}\u0001`;
   };
-  const cleaned = genUiToMarkdown(referenced, resolve, sources, { component: stamped.lookup, image });
+  const cleaned = genUiToMarkdown(referenced, resolve, sources, { component: stamped.lookup, results: stamped.results, image });
   const blocks: Block[] = [];
   const parts = cleaned.split(IMAGE_MARK);
   for (const [i, part] of parts.entries()) {
@@ -265,7 +265,10 @@ function answerBlocks(text: string, meta: Record<string, any>, resolve: RefResol
     }
     const { asset, img } = found[Number(part)];
     const from = img.page ? hostname(img.page) : '';
-    blocks.push({ type: 'image', assetId: asset.id, alt: img.alt, caption: [img.title, from && `Image: ${from}`].filter(Boolean).join(' · ') || undefined });
+    // Small pictures (logos) keep their size and need no caption; larger ones say where they came from.
+    const small = img.width !== undefined && img.width <= 160;
+    const caption = small ? undefined : [img.title, from && `Image: ${from}`].filter(Boolean).join(' · ') || undefined;
+    blocks.push({ type: 'image', assetId: asset.id, alt: img.alt, caption, ...(img.width ? { width: img.width } : {}) });
   }
   if (sources.length) blocks.push({ type: 'sources', items: sources });
   return blocks;
@@ -384,6 +387,10 @@ export function applyContentReferences(
     if (ref.url) add(ref.title, ref.url);
     const matched: string | undefined = ref.matched_text;
     if (!matched || matched.trim() === '') continue;
+    // Only citation markers are rewritten. Other references (client_defined_widget for a
+    // Mermaid block, entities, products) point at text the answer still needs.
+    const marker = /[\ue200-\ue2ff]|【/.test(matched);
+    if (!marker && typeof ref.alt !== 'string' && !ref.items?.length) continue;
     let replacement = '';
     if (ref.type !== 'sources_footnote') {
       if (typeof ref.alt === 'string') replacement = ref.alt;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { genUiToMarkdown, hasGenUi, refIndex, stampComponents } from '../src/adapters/chatgpt/genui';
-import { applyContentReferences } from '../src/adapters/chatgpt/parse';
+import { applyContentReferences, parseConversation } from '../src/adapters/chatgpt/parse';
 import { parseMarkdown } from '../src/markdown/parse';
-import { CLOUD, WHATSAPP } from './fixtures/genui-answers';
+import { CLOUD, LOGO_CARD, LOGO_CARD_META, WHATSAPP } from './fixtures/genui-answers';
 
 const md = (s: string) => genUiToMarkdown(s);
 
@@ -103,6 +103,39 @@ describe('ChatGPT layout markup', () => {
     expect(out).toContain('See ([b.example](https://b.example/doc))');
     expect(out).toContain('[[IMG]]');
     expect(images).toEqual(['https://images.openai.com/t/1.jpg']);
+  });
+
+  it('handles the live answer shape: results by id, logo cards, Link refs, CodeBlock diagrams', () => {
+    const conv = parseConversation({
+      current_node: 'a',
+      mapping: {
+        u: { id: 'u', parent: null, children: ['a'], message: { id: 'u', author: { role: 'user' }, content: { content_type: 'text', parts: ['Valkey?'] } } },
+        a: {
+          id: 'a',
+          parent: 'u',
+          children: [],
+          message: {
+            id: 'a',
+            author: { role: 'assistant' },
+            recipient: 'all',
+            content: { content_type: 'text', parts: [LOGO_CARD] },
+            metadata: LOGO_CARD_META,
+          },
+        },
+      },
+    } as any);
+    const blocks = conv.messages[1].blocks;
+    expect(blocks.map((b) => b.type)).toEqual(['markdown', 'image', 'markdown', 'sources']);
+    // The logo keeps ChatGPT's size and needs no caption.
+    expect(blocks[1]).toMatchObject({ type: 'image', width: 76, alt: 'Valkey open source key value database logo', caption: undefined });
+    const text = blocks.map((b) => ('text' in b ? b.text : '')).join('\n');
+    expect(text).toContain('**Valkey**\\\nOpen-source Redis-compatible database\\\nCaching, queues');
+    // Two pages on one site: one chip.
+    expect(text).toContain('Redis OSS 7.2. ([valkey.io](https://valkey.io/topics/migration/) +1)');
+    expect(text).toContain('See [AWS Site-to-Site VPN](https://docs.aws.amazon.com/vpn/latest/s2svpn/).');
+    // The diagram survives its client_defined_widget reference and becomes a Mermaid block.
+    expect(text).toContain('```mermaid\nflowchart TD\n    A[User uploads file] --> B[Store in quarantine]');
+    expect(text).not.toMatch(/<(row|box|AsyncImage|Entity|text|Cite|Link|CodeBlock)\b/);
   });
 
   it('keeps entity names and link text from private-use markers', () => {

@@ -219,7 +219,11 @@ class Emitter {
           `(..args) => image(${tstr(img.path)}, alt: ${tstr(b.alt || 'image')}, ..args)`,
           `(..args) => missing-image(${tstr(b.alt || 'image')})`,
         );
-        return `img-block(${f}, ${img.width ?? 'none'}, ${img.height ?? 'none'}, caption: ${opt(b.caption)})`;
+        // A display width from the chat (logos) scales the picture down, keeping its shape.
+        const w = b.width && img.width ? Math.min(b.width, img.width) : img.width;
+        const h = b.width && img.width && img.height ? Math.round((img.height * (w ?? img.width)) / img.width) : img.height;
+        const small = b.width !== undefined && b.width <= 160;
+        return `img-block(${f}, ${w ?? 'none'}, ${h ?? 'none'}, caption: ${opt(b.caption)}${small ? ', small: true' : ''})`;
       }
       case 'attachment':
         return `attachment(${tstr(b.name)}, ${tstr([b.mimeType && friendlyType(b.mimeType), formatBytes(b.size)].filter(Boolean).join(' · '))})`;
