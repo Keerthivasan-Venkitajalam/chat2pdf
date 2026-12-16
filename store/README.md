@@ -89,7 +89,7 @@ Firefox is different: Mozilla's consent rules are about data that leaves the dev
 
 **Notes for Mozilla's reviewers:**
 
-> Built with WXT and Vite from the attached sources; the commands are in README.md under "Build from source", and reproduce this package exactly. The linter's eval and innerHTML warnings are in unmodified third-party code (Mermaid's published files, and feature detection in bundled libraries). The extension's content security policy blocks string evaluation; `scripts/no-eval.mjs` replaces the places where typst.ts would need it. Nothing is loaded from the network except, optionally, Noto font files from cdn.jsdelivr.net.
+> Built with WXT and Vite from the attached sources; the commands are in README.md under "Build from source", and reproduce this package exactly. The linter's eval and innerHTML warnings are in unmodified third-party code (Mermaid's published files, and feature detection in bundled libraries). The extension's content security policy blocks string evaluation; `scripts/no-eval.mjs` replaces the places where typst.ts would need it. Nothing is loaded from the network except, optionally, Noto font files from cdn.jsdelivr.net, and the pictures a ChatGPT answer shows from images.openai.com (ChatGPT's own image host, fetched without cookies) so they appear in the export.
 
 ## Submitting
 
@@ -98,5 +98,6 @@ Do this once the repository is public and the site is live, since both stores op
 1. **Make a release.** Push the tag `v` + the version in `package.json`. The release workflow builds, checks and attests the packages. Use those files, not a local build.
 2. **Chrome Web Store:** register at [the developer dashboard](https://chrome.google.com/webstore/devconsole) (one-time fee; the account's email address cannot be changed later, and 2-step verification is needed). *Add new item*, upload the `chrome.zip`, then fill in Store listing, Privacy and Test instructions from this file.
 3. **Firefox Add-ons:** [submit a new add-on](https://addons.mozilla.org/developers/addon/submit/), *On this site*, upload the `firefox.zip`, answer **Yes** to the source code question and upload the `sources.zip`. Paste the reviewer notes above.
-4. **Microsoft Edge Add-ons:** register at [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/) (free) and upload the same `chrome.zip`.
+4. **Microsoft Edge Add-ons:** register at [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/) (free) and upload the same `chrome.zip`. Partner Center takes PNG images only: convert the screenshots and tiles (`magick in.jpg out.png`). Fill Properties, Privacy (the same answers as Chrome, plus *No remote code*), the English store listing and Availability, then *Publish* with the reviewer notes above in *Notes for certification*.
 5. When a store page is live, put its address in `STORES` in `scripts/build-site.mjs`; the button appears on the website.
+6. **Updates:** Chrome and Edge take the new `chrome.zip` under *Package*; Firefox takes the `firefox.zip` and the `sources.zip` under *Upload a new version*, with release notes from the changelog.
