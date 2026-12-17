@@ -52,7 +52,8 @@ function addNote(files: Zippable, path: string, item: BatchItem): string {
   return note;
 }
 
-const isNote = (item: BatchItem) => item.filename.endsWith('.md') || (item.filename.endsWith('.zip') && Object.keys(unzipSync(item.bytes)).some((n) => n.endsWith('.md')));
+const isNote = (item: BatchItem) =>
+  item.filename.endsWith('.md') || (item.filename.endsWith('.zip') && Object.keys(unzipSync(item.bytes)).some((n) => n.endsWith('.md')));
 
 /**
  * One ZIP with every chat and an index page that links to them. Markdown chats are laid out as
@@ -107,7 +108,9 @@ ${missed.length ? `<h2>Not exported</h2><p>These links open the originals.</p><u
       '',
       `${count}, exported ${date} with Chat2PDF.`,
       '',
-      ...notes.map(({ note, item }) => `- [[${note}|${item.chat.title.replace(/[[\]|]/g, ' ')}]]${day(item.chat.updated) ? ` · ${day(item.chat.updated)}` : ''}`),
+      ...notes.map(
+        ({ note, item }) => `- [[${note}|${item.chat.title.replace(/[[\]|]/g, ' ')}]]${day(item.chat.updated) ? ` · ${day(item.chat.updated)}` : ''}`,
+      ),
       ...(skipped.length ? ['', '## Not exported', '', ...skipped.map((s) => `- [${s.chat.title.replace(/[[\]]/g, ' ')}](${s.chat.url}): ${s.reason}`)] : []),
       '',
     ];
