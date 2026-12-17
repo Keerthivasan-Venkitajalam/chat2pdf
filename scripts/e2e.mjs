@@ -509,6 +509,19 @@ try {
   // The export bar must cover whatever scrolls under it (the format labels once showed through).
   // A short window puts the Appearance and Paper controls right beneath it.
   await popup.setViewportSize({ width: 360, height: 620 });
+  // Let the spring-animated panels settle, then scroll a control to sit right under the bar, so
+  // the check does not depend on how far the list happened to push the page.
+  await popup.waitForTimeout(900);
+  await popup.evaluate(() => {
+    const dock = document.querySelector('.dock').getBoundingClientRect();
+    const mid = dock.top + dock.height / 2;
+    const labels = [...document.querySelectorAll('.segmented label')].filter((l) => l.checkVisibility());
+    // The nearest control below the bar's middle can always be scrolled up into it.
+    const label = labels.find((l) => l.getBoundingClientRect().top > mid) ?? labels.at(-1);
+    const r = label.getBoundingClientRect();
+    document.scrollingElement.scrollBy(0, r.top + r.height / 2 - mid);
+  });
+  await popup.waitForTimeout(200);
   const covered = await popup.evaluate(() => {
     const dock = document.querySelector('.dock').getBoundingClientRect();
     return [...document.querySelectorAll('.segmented label')]
