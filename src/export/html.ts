@@ -10,7 +10,7 @@ import temml from 'temml';
 import { langIcon, siteIcon, svgDataUrl, userIcon } from '../brand';
 import { sniffImage } from '../engine/images';
 import { nestHeadings, parseMarkdown } from '../markdown/parse';
-import { diagramAsset, documentLang, formatBytes, formatDate, formatTime, hostname, messagePreview } from '../model/filter';
+import { diagramAsset, documentLang, formatBytes, formatDate, formatTime, hostname, messageCount, messagePreview } from '../model/filter';
 import { FONTS, TINTS, wordAnchorRuns, type ReadingOptions } from '../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../model/types';
 
@@ -45,7 +45,7 @@ export function renderHtml(conv: Conversation, opts: ExportOptions, fonts?: Html
   const meta = [
     site.name,
     conv.model,
-    `${conv.messages.length} messages`,
+    messageCount(conv),
     conv.createdAt && `Started ${formatDate(new Date(conv.createdAt))}`,
     `Exported ${formatDate(new Date())}`,
   ]

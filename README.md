@@ -6,7 +6,7 @@
 
 ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to PDF, Word, web pages and Markdown. Free, open source, and everything happens on your device.
 
-[![version](https://img.shields.io/badge/version-0.4.2-blue?style=for-the-badge)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.8.0-blue?style=for-the-badge)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Typst](https://img.shields.io/badge/Typst-WASM-239DAD?style=for-the-badge)](https://typst.app)
@@ -53,6 +53,9 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 - **Free, unlimited and local.** Every format is free with no daily limit, there is no account, and no server sees your chats. Many chat exporters cap free PDFs at a few a day or render them on their own servers; Chat2PDF typesets on your computer.
 - **Safe to share.** API keys, tokens, private keys and passwords pasted into a chat are replaced with `[hidden secret]` before the file is written (on by default).
 - **Made for studying and handouts.** Export only the answers, start each question on a new page, or copy the chat straight into Google Docs, Notion, Word or an email.
+- **Cite this chat** in APA 7, MLA 9, Chicago or BibTeX, with one click.
+- **Continue in another AI.** When a chat hits its length limit, copy it as one compact message (secrets hidden, about 100,000 tokens at most) and paste it into any assistant to carry on.
+- **Never silently cut off.** The cover says "All 24 messages" (or "12 of 24" when you chose some), and if a site could not confirm the whole chat was read, the export says so instead of passing off part of it as the whole.
 - **Diagrams drawn.** Mermaid diagrams become vector figures in PDF and web pages and pictures in Word. Markdown keeps the source, which GitHub and Obsidian draw natively.
 - **Editable Word equations** (OMML), not images of formulas.
 - **Reading comfort** for dyslexia, ADHD, low vision and visual stress, based on published guidance.

@@ -68,6 +68,7 @@ export async function runExport(conv: Conversation, options: ExportOptions, onPr
     filtered = conversation;
     if (count) notes.push(`${count} password${count > 1 ? 's or keys' : ' or key'} hidden`);
   }
+  if (conv.incomplete) notes.push(conv.incomplete);
   const missing = Object.values(conv.assets).filter((a) => !a.data?.length).length;
   if (missing) notes.push(`${missing} image${missing > 1 ? 's' : ''} could not be loaded`);
 

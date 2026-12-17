@@ -178,6 +178,12 @@
           <button id="export" type="submit" disabled>Export PDF</button>
           <button id="copy" type="button" class="secondary" disabled title="Copy the chat to paste into Google Docs, Notion, Word or an email">Copy</button>
         </div>
+        <div class="more-actions one-chat" id="more-actions">
+          <button type="button" class="link" id="handoff" disabled title="Copies the chat as one compact message to paste into Claude, ChatGPT, Gemini or any assistant, to carry on there">Continue in another AI</button>
+          <span aria-hidden="true">·</span>
+          <button type="button" class="link" id="cite" disabled aria-expanded="false" aria-controls="cite-menu">Cite this chat</button>
+        </div>
+        <fieldset class="cite-menu" id="cite-menu" hidden aria-label="Copy a reference in this style"></fieldset>
         <div id="status" class="status" hidden>
           <div class="track"><div class="bar"></div></div>
           <p class="msg" aria-live="polite"></p>

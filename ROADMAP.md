@@ -17,17 +17,20 @@ The two largest exporters (about 200,000 users each on the Chrome Web Store) lim
 - A one-time, dismissible rating note after a few exports.
 - Tags in Markdown front matter for Obsidian.
 
+## Done in 0.8.0
+
+- "Cite this chat" (APA, MLA, Chicago, BibTeX).
+- Completeness line on the cover and a warning when a chat could not be confirmed whole.
+- Continue elsewhere: a compact context pack to paste into another assistant.
+
 ## Next
 
 | # | What | Who it is for | Size |
 |---|---|---|---|
 | 1 | **NotebookLM** (now "Gemini Notebook"): chats and notes, with citations as footnotes. It has no PDF download, and a single-purpose exporter for it claims 40,000 installs. Needs a signed-in session to study the page data. | Students, researchers | M |
-| 2 | **"Cite this chat"**: an APA, MLA, Chicago or BibTeX reference for the conversation, at the end of the document and as a copy button. | Students | S |
-| 3 | **Completeness line**: "All 24 messages" on the cover, and a clear warning when an experimental site could not confirm the whole history. Silent truncation is the most common complaint about other tools. | Everyone | S |
 | 4 | **Optional permissions** for the experimental sites (Gemini, Perplexity, Grok, DeepSeek), asked the first time they are used, so the install prompt only names ChatGPT and Claude. | Everyone; store review | M |
 | 5 | **Obsidian vault export**: a folder of notes with front matter, assets and wiki links, for the several-chats ZIP. | Developers, researchers | M |
 | 6 | **Translations, first wave**: Spanish, Simplified and Traditional Chinese, Japanese, Korean, German, French, Brazilian Portuguese, for the popup and the store listings. | Growth outside English | M |
-| 7 | **Continue elsewhere**: a compact Markdown "context pack" to paste into another assistant when one hits its limit. | Developers, students | M |
 | 8 | **ChatGPT Projects and Claude Projects** chats, and the newest Claude Code sessions. | Teams | M |
 | 9 | **Themes**: Academic, Editorial and Terminal looks for the PDF. | Writers, teachers | M |
 | 10 | **Firefox for Android** support and a phone-friendly page size. | Mobile | M |

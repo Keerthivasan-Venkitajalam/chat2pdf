@@ -27,7 +27,7 @@ import { langIcon, siteIcon, userIcon } from '../../brand';
 import { codeLanguages } from '../../engine/diagrams';
 import { sniffImage } from '../../engine/images';
 import { nestHeadings, parseMarkdown } from '../../markdown/parse';
-import { diagramAsset, formatBytes, formatDate, formatTime, hostname } from '../../model/filter';
+import { diagramAsset, formatBytes, formatDate, formatTime, hostname, messageCount } from '../../model/filter';
 import { FONTS, TINTS, wordAnchorRuns } from '../../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../../model/types';
 import { latexToOmml } from './omml';
@@ -131,7 +131,7 @@ export async function renderDocx(
           text: [
             site.name,
             conv.model,
-            `${conv.messages.length} messages`,
+            messageCount(conv),
             conv.createdAt && `Started ${formatDate(new Date(conv.createdAt))}`,
             `Exported ${formatDate(new Date())}`,
           ]

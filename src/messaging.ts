@@ -20,6 +20,10 @@ export type RuntimeMessage =
   | { type: 'c2p:copy'; options: ExportOptions }
   /** Captures the conversation and lists its messages (for choosing which to export). */
   | { type: 'c2p:outline' }
+  /** The chat as one compact message to paste into another assistant. */
+  | { type: 'c2p:handoff'; options: ExportOptions }
+  /** What a reference to the chat needs (title, address, model, date, first question). */
+  | { type: 'c2p:cite' }
   /** A page of the user's chats on this site, most recent first. */
   | { type: 'c2p:list'; cursor?: string }
   | { type: 'c2p:start-batch'; options: ExportOptions; chats: ChatSummary[] }

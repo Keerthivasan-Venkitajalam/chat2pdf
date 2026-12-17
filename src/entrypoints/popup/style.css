@@ -899,3 +899,44 @@ button.secondary.done {
   font-size: 12px;
   font-weight: 400;
 }
+
+/* ---------- continue in another AI, cite ---------- */
+.more-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--secondary, rgba(60, 60, 67, 0.6));
+  font-size: 12px;
+}
+.more-actions button.link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cite-menu {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cite-menu .chip-button {
+  all: unset;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--fill, rgba(120, 120, 128, 0.16));
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.cite-menu .chip-button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.cite-menu[hidden] {
+  display: none;
+}

@@ -14,7 +14,16 @@ export function filterConversation(conv: Conversation, opts: ExportOptions): Con
     .filter((m) => opts.includeQuestions !== false || m.role !== 'user')
     .map((m) => ({ ...m, blocks: m.blocks.filter(keep) }))
     .filter((m) => m.blocks.length > 0);
-  return { ...conv, messages };
+  return { ...conv, messages, totalMessages: conv.totalMessages ?? conv.messages.length };
+}
+
+/** "All 24 messages", "12 of 24 messages", or a plain count with a warning when the start may be missing. */
+export function messageCount(conv: Pick<Conversation, 'messages' | 'totalMessages' | 'incomplete'>): string {
+  const n = conv.messages.length;
+  const plural = (k: number) => `${k} message${k === 1 ? '' : 's'}`;
+  if (conv.incomplete) return `${plural(n)} (the chat may be longer)`;
+  if (conv.totalMessages && conv.totalMessages > n) return `${n} of ${plural(conv.totalMessages)}`;
+  return n === 1 ? '1 message' : `All ${n} messages`;
 }
 
 /** All human-readable text in a conversation, for script detection. */

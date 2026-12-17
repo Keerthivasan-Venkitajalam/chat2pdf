@@ -1,7 +1,7 @@
 import type { PhrasingContent, RootContent, Table } from 'mdast';
 import { tex2typst } from 'tex2typst';
 import { nestHeadings, parseMarkdown } from '../../markdown/parse';
-import { diagramAsset, documentLang, formatBytes, formatDate, formatTime, hostname, messagePreview } from '../../model/filter';
+import { diagramAsset, documentLang, formatBytes, formatDate, formatTime, hostname, messageCount, messagePreview } from '../../model/filter';
 import { FONTS, measurePt, TINTS, wordAnchorRuns, type ReadingOptions } from '../../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../../model/types';
 import { langIcon, siteIcon, userIcon } from '../../brand';
@@ -90,7 +90,7 @@ export function emitTypst(
   const meta = [
     site.name,
     conv.model,
-    `${conv.messages.length} messages`,
+    messageCount(conv),
     conv.createdAt && `Started ${formatDate(new Date(conv.createdAt))}`,
     `Exported ${formatDate(exported)}`,
   ]

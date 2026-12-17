@@ -9,6 +9,8 @@ export function perplexitySlug(path: string): string | null {
   return /\/search\/([^/?#]+)/.exec(path)?.[1] ?? null;
 }
 
+const PERPLEXITY_LIMIT = 200;
+
 export function parsePerplexity(raw: any, url: string): Conversation {
   const entries: any[] = Array.isArray(raw?.entries) ? raw.entries : Array.isArray(raw) ? raw : [];
   if (!entries.length) throw new CaptureError('Perplexity returned no answers for this thread.');
@@ -95,11 +97,18 @@ export const perplexity: SiteAdapter = {
     const slug = perplexitySlug(url.pathname);
     if (!slug) throw new CaptureError('Open a Perplexity thread first (the address should contain /search/…).');
     onProgress('Reading thread…', 0.1);
-    const res = await pageFetch(`/rest/thread/${encodeURIComponent(slug)}?with_parent_info=true&with_schematized_response=true&limit=200&source=default`, {
-      credentials: 'include',
-      headers: { accept: 'application/json' },
-    });
+    const res = await pageFetch(
+      `/rest/thread/${encodeURIComponent(slug)}?with_parent_info=true&with_schematized_response=true&limit=${PERPLEXITY_LIMIT}&source=default`,
+      {
+        credentials: 'include',
+        headers: { accept: 'application/json' },
+      },
+    );
     if (!res.ok) throw new CaptureError(`Perplexity returned HTTP ${res.status} for this thread.`);
-    return parsePerplexity(await res.json(), url.href);
+    const conv = parsePerplexity(await res.json(), url.href);
+    // The thread API answers with at most this many entries.
+    if (conv.messages.filter((m) => m.role === 'user').length >= PERPLEXITY_LIMIT)
+      conv.incomplete = `Perplexity sent the first ${PERPLEXITY_LIMIT} questions of this thread; any after them are missing.`;
+    return conv;
   },
 };

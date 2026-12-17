@@ -73,19 +73,23 @@ export function parseGeminiDom(doc: Document, url: string): Conversation {
   return { id: geminiConversationId(new URL(url).pathname) ?? '', title, source: 'gemini', url, messages, assets };
 }
 
-/** Scrolls the history to the top until no older turns load. */
-async function loadFullHistory(onProgress: (m: string) => void): Promise<void> {
+/**
+ * Scrolls the history to the top until no older turns load. True when that settled: two looks in
+ * a row found the same number of turns, with the history scrolled to its top.
+ */
+async function loadFullHistory(onProgress: (m: string) => void): Promise<boolean> {
   const scroller = document.querySelector<HTMLElement>(SEL.scroller);
-  if (!scroller) return;
+  if (!scroller) return document.querySelectorAll(SEL.turn).length > 0;
   let count = -1;
   for (let i = 0; i < 40; i++) {
     const now = document.querySelectorAll(SEL.turn).length;
-    if (now === count) break;
+    if (now === count) return scroller.scrollTop <= 1;
     count = now;
     onProgress(`Loading earlier messages (${now})…`);
     scroller.scrollTop = 0;
     await new Promise((r) => setTimeout(r, 700));
   }
+  return false;
 }
 
 export const gemini: SiteAdapter = {
@@ -95,8 +99,10 @@ export const gemini: SiteAdapter = {
   conversationId: (url) => geminiConversationId(url.pathname),
   async capture(url, onProgress, viaExtension) {
     if (!geminiConversationId(url.pathname)) throw new CaptureError('Open a Gemini conversation first.');
-    await loadFullHistory((m) => onProgress(m, 0.05));
+    const settled = await loadFullHistory((m) => onProgress(m, 0.05));
     const conv = parseGeminiDom(document, url.href);
+    if (!settled)
+      conv.incomplete = 'Gemini kept loading older messages, so the start of this chat may be missing. Scroll to the top of the chat and export again.';
     if (!conv.messages.length) throw new CaptureError('No messages found on this page. Gemini may have changed its layout.');
     await downloadAssets(conv, onProgress, async (src) => {
       try {

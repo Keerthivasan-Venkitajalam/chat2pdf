@@ -3,7 +3,9 @@ import { base64Chunks, concatBytes, EXPORT_PORT, fromBase64, type PortIn, type P
 import { runBatch } from '@/batch';
 import { CONSENT_NEEDED, hasConsent } from '@/consent';
 import type { Skipped } from '@/export/batch';
-import { messagePreview } from '@/model/filter';
+import { contextPack } from '@/export/handoff';
+import type { CiteInput } from '@/model/cite';
+import { filterConversation, messagePreview } from '@/model/filter';
 import { DEFAULT_OPTIONS, SOURCES, type ChatSummary, type Conversation, type ExportOptions } from '@/model/types';
 
 // End-to-end builds only (VITE_C2P_E2E=1): lets a test page start an export and
@@ -39,6 +41,8 @@ export default defineContentScript({
         sendResponse({ ok: true });
       } else if (
         msg.type === 'c2p:outline' ||
+        msg.type === 'c2p:handoff' ||
+        msg.type === 'c2p:cite' ||
         msg.type === 'c2p:start' ||
         msg.type === 'c2p:copy' ||
         msg.type === 'c2p:list' ||
@@ -64,6 +68,36 @@ export default defineContentScript({
                 preview: messagePreview(m, 90),
               })),
             }),
+          (e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }),
+        );
+      } else if (msg.type === 'c2p:handoff') {
+        captureCached(() => {}, !msg.options.messageIds?.length).then(
+          (conv) => {
+            const pack = contextPack(
+              filterConversation(conv, { ...msg.options, includeReasoning: false, includeToolCalls: false }),
+              undefined,
+              msg.options.hideSecrets !== false,
+            );
+            sendResponse({ ok: true, ...pack, incomplete: conv.incomplete });
+          },
+          (e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }),
+        );
+      } else if (msg.type === 'c2p:cite') {
+        captureCached(() => {}).then(
+          (conv) => {
+            const first = conv.messages.find((m) => m.role === 'user')?.blocks.find((b) => b.type === 'text' || b.type === 'markdown') as
+              | { text: string }
+              | undefined;
+            const cite: CiteInput = {
+              source: conv.source,
+              title: conv.title,
+              url: conv.url,
+              model: conv.model ?? conv.messages.find((m) => m.model)?.model,
+              createdAt: conv.createdAt ?? conv.messages[0]?.createdAt,
+              firstPrompt: first?.text,
+            };
+            sendResponse({ ok: true, cite });
+          },
           (e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }),
         );
       } else if (msg.type === 'c2p:copy') {

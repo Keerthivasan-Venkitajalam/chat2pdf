@@ -3,6 +3,7 @@ import { siteIcon, svgDataUrl } from '@/brand';
 import { giveConsent, hasConsent } from '@/consent';
 import type { RuntimeMessage } from '@/messaging';
 import { FONTS, normaliseReading, PROFILES, TINTS, wordAnchorRuns, type Profile, type ReadingOptions } from '@/model/reading';
+import { CITE_STYLES, type CiteInput, citation } from '@/model/cite';
 import { FORMATS, storedOptions } from '@/model/stored-options';
 import { type ChatSummary, SOURCES, type ExportOptions, type Format } from '@/model/types';
 import { installSpringEasings, revealPanel, Spring, SPRINGS, springDetails } from '@/ui/spring';
@@ -582,6 +583,72 @@ copyButton.addEventListener('click', async () => {
   } finally {
     copyButton.disabled = button.disabled;
   }
+});
+
+// ---------- continue in another AI, and cite ----------
+
+const handoffButton = document.querySelector<HTMLButtonElement>('#handoff')!;
+const citeButton = document.querySelector<HTMLButtonElement>('#cite')!;
+const citeMenu = document.querySelector<HTMLElement>('#cite-menu')!;
+new MutationObserver(() => {
+  handoffButton.disabled = copyButton.disabled;
+  citeButton.disabled = copyButton.disabled;
+}).observe(copyButton, { attributes: true, attributeFilter: ['disabled'] });
+
+handoffButton.addEventListener('click', async () => {
+  if (!tabId) return;
+  const options = readForm();
+  showStatus('Preparing the chat for another assistant…', 0.3);
+  const res = browser.tabs.sendMessage(tabId, { type: 'c2p:handoff', options } satisfies RuntimeMessage).then((r) => {
+    if (!r?.ok) throw new Error(r?.error ?? 'The page did not respond. Reload it and try again.');
+    return r as { text: string; tokens: number; omitted: number; incomplete?: string };
+  });
+  try {
+    // Written while the click still counts as the user's; the text follows when ready.
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': res.then((r) => new Blob([r.text], { type: 'text/plain' })) })]);
+    const r = await res;
+    const size = `about ${r.tokens.toLocaleString('en-US')} tokens`;
+    showStatus(
+      `Copied (${size}${r.omitted ? `; ${r.omitted} earlier message${r.omitted === 1 ? '' : 's'} left out to fit` : ''}). Paste it into a new chat in any assistant.${r.incomplete ? ` ${r.incomplete}` : ''}`,
+      1,
+      'done',
+    );
+  } catch (e) {
+    const failed = await res.then(
+      () => undefined,
+      (err: unknown) => (err instanceof Error ? err.message : String(err)),
+    );
+    showStatus(failed ?? `Could not copy: ${e instanceof Error ? e.message : String(e)}`, undefined, 'error');
+  }
+});
+
+let citeInput: Promise<CiteInput> | undefined;
+citeButton.addEventListener('click', () => {
+  const open = citeMenu.hidden;
+  citeMenu.hidden = !open;
+  citeButton.setAttribute('aria-expanded', String(open));
+  if (!open || !tabId) return;
+  citeInput ??= browser.tabs.sendMessage(tabId, { type: 'c2p:cite' } satisfies RuntimeMessage).then((r) => {
+    if (!r?.ok) throw new Error(r?.error ?? 'The page did not respond.');
+    return r.cite as CiteInput;
+  });
+  citeInput.catch(() => (citeInput = undefined));
+  citeMenu.replaceChildren(
+    ...CITE_STYLES.map(([style, label]) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'chip-button', textContent: label });
+      b.title = `Copy a ${label} reference`;
+      b.addEventListener('click', async () => {
+        const text = citeInput!.then((c) => citation(c, style));
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((t) => new Blob([t], { type: 'text/plain' })) })]);
+          showStatus(`${label} reference copied: ${(await text).split('\n')[0].slice(0, 120)}`, 1, 'done');
+        } catch (e) {
+          showStatus(`Could not make the reference: ${e instanceof Error ? e.message : String(e)}`, undefined, 'error');
+        }
+      });
+      return b;
+    }),
+  );
 });
 
 // ---------- asking for a rating, once ----------

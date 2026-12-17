@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
+### Added
+- **Continue in another AI**: copies the chat as one compact message to paste into any assistant when a chat hits its length limit or another model should take over. Reasoning, tool calls and images are left out (images are named), passwords and keys are hidden, and a very long chat keeps its first question and as many of the latest messages as fit about 100,000 tokens. The popup says how many tokens it is and what was left out.
+- **Cite this chat**: copies a reference in APA 7, MLA 9, Chicago or BibTeX, with the company as author, the model and version date, the first question where the style quotes the prompt, and the chat's address.
+- **Completeness on the cover**: "All 24 messages", or "12 of 24 messages" when you chose some, in PDF, Word and web pages. When a chat could not be confirmed whole, the cover says the chat may be longer and the popup says why: Gemini still loading older messages when the export started, or a Perplexity thread at the 200 questions its API sends. Silently cut-off exports are the most common complaint about chat exporters.
+
 ## [0.7.0] - 2026-12-17
 
 ### Added
@@ -102,7 +109,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
 
-[Unreleased]: ../../compare/v0.7.0...HEAD
+[Unreleased]: ../../compare/v0.8.0...HEAD
+[0.8.0]: ../../compare/v0.7.0...v0.8.0
 [0.7.0]: ../../compare/v0.6.0...v0.7.0
 [0.6.0]: ../../compare/v0.5.0...v0.6.0
 [0.5.0]: ../../compare/v0.4.2...v0.5.0

@@ -30,6 +30,13 @@ export interface Conversation {
   assets: Record<string, Asset>;
   /** Mermaid diagrams drawn by the export engine: trimmed diagram source → SVG asset id. */
   diagrams?: Record<string, string>;
+  /**
+   * Set when the whole conversation could not be confirmed (a site read from the page, or an API
+   * that caps its answer). Absent: read through the site's own data, so nothing is missing.
+   */
+  incomplete?: string;
+  /** After choosing messages: how many the conversation has in all. */
+  totalMessages?: number;
 }
 
 export interface Message {
