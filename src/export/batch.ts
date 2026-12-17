@@ -1,4 +1,4 @@
-import { strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { fileNameFor } from '../model/filter';
 import type { ChatSummary } from '../model/types';
 
@@ -30,14 +30,45 @@ function pathFor(item: BatchItem, taken: Set<string>): string {
   return name;
 }
 
-/** One ZIP with every chat and an index page that links to them. */
+/**
+ * A Markdown chat as a note of an Obsidian vault: `Chats/<date title>.md`, its images under
+ * `attachments/<date title>/`, and its title as an alias so it can be linked by name.
+ */
+function addNote(files: Zippable, path: string, item: BatchItem): string {
+  const base = path.replace(/\.(md|zip)$/, '');
+  let md: string;
+  if (item.filename.endsWith('.zip')) {
+    const inner = unzipSync(item.bytes);
+    const mdName = Object.keys(inner).find((n) => n.endsWith('.md')) ?? '';
+    md = strFromU8(inner[mdName] ?? new Uint8Array());
+    const folder = `attachments/${base}`;
+    for (const [name, data] of Object.entries(inner)) if (name !== mdName) files[`${folder}/${name.replace(/^assets\//, '')}`] = data;
+    const href = `../${folder.split('/').map(encodeURIComponent).join('/')}/`;
+    md = md.replace(/\]\(assets\//g, `](${href}`);
+  } else md = strFromU8(item.bytes);
+  md = md.replace(/^---\ntitle: (.*)\n/, (all, title: string) => `${all}aliases: [${title}]\n`);
+  const note = `Chats/${base}.md`;
+  files[note] = strToU8(md);
+  return note;
+}
+
+const isNote = (item: BatchItem) => item.filename.endsWith('.md') || (item.filename.endsWith('.zip') && Object.keys(unzipSync(item.bytes)).some((n) => n.endsWith('.md')));
+
+/**
+ * One ZIP with every chat and an index page that links to them. Markdown chats are laid out as
+ * an Obsidian vault: open the unpacked folder as a vault and every chat is a linked note.
+ */
 export function zipBatch(items: BatchItem[], skipped: Skipped[], site: string, now = new Date()): { bytes: Uint8Array; filename: string } {
   const files: Zippable = {};
   const taken = new Set(['index.html']);
+  const notes: Array<{ note: string; item: BatchItem }> = [];
   const rows = items.map((item) => {
     const path = pathFor(item, taken);
     let href = path;
-    if (item.filename.endsWith('.zip')) {
+    if (isNote(item)) {
+      href = addNote(files, path, item);
+      notes.push({ note: href.replace(/\.md$/, ''), item });
+    } else if (item.filename.endsWith('.zip')) {
       // Markdown with images is a ZIP of its own; unpack it into a folder instead of nesting archives.
       const folder = path.slice(0, -4);
       const inner = unzipSync(item.bytes);
@@ -64,5 +95,23 @@ a{color:var(--link);text-decoration:none;font-weight:500;overflow-wrap:anywhere}
 <body><main><h1>${esc(site)} chats</h1><p>${count}, exported ${date} with Chat2PDF.</p><ul>${rows.join('')}</ul>
 ${missed.length ? `<h2>Not exported</h2><p>These links open the originals.</p><ul>${missed.join('')}</ul>` : ''}</main></body></html>
 `);
+  if (notes.length) {
+    // The vault's home note, linking every chat by name.
+    const lines = [
+      '---',
+      `tags: [ai-chat]`,
+      `exported: ${date}`,
+      '---',
+      '',
+      `# ${site} chats`,
+      '',
+      `${count}, exported ${date} with Chat2PDF.`,
+      '',
+      ...notes.map(({ note, item }) => `- [[${note}|${item.chat.title.replace(/[[\]|]/g, ' ')}]]${day(item.chat.updated) ? ` · ${day(item.chat.updated)}` : ''}`),
+      ...(skipped.length ? ['', '## Not exported', '', ...skipped.map((s) => `- [${s.chat.title.replace(/[[\]]/g, ' ')}](${s.chat.url}): ${s.reason}`)] : []),
+      '',
+    ];
+    files[`${site} chats.md`] = strToU8(lines.join('\n'));
+  }
   return { bytes: zipSync(files), filename: fileNameFor(`${site} chats ${date} (${count})`, 'zip') };
 }

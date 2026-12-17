@@ -1,4 +1,4 @@
-import { adapterFor } from '@/adapters';
+import { adapterFor, originsFor } from '@/adapters';
 import { siteIcon, svgDataUrl } from '@/brand';
 import { giveConsent, hasConsent } from '@/consent';
 import type { RuntimeMessage } from '@/messaging';
@@ -227,11 +227,28 @@ async function ping(
   }
 }
 
+/** Asks to read a site that is not allowed at install, then carries on. */
+function askForSite(site: string, origins: string[]) {
+  chatLabel.textContent = `Chat2PDF needs your permission to read ${site} chats. It asks once, and nothing leaves your device.`;
+  const allow = Object.assign(document.createElement('button'), { type: 'button', className: 'allow', textContent: `Allow on ${site}` });
+  allow.addEventListener('click', async () => {
+    // Called first in the click, so the browser treats it as the user's request.
+    const granted = await browser.permissions.request({ origins }).catch(() => false);
+    if (!granted) {
+      chatLabel.textContent = `Without permission Chat2PDF can't read ${site}. You can allow it any time from here.`;
+      return;
+    }
+    allow.remove();
+    await init();
+  });
+  chatLabel.after(allow);
+}
+
 /** Shows the keyboard shortcut, if one is assigned (users can change it in the browser's shortcut settings). */
 async function showShortcut() {
   const command = (await browser.commands?.getAll?.())?.find((c) => c.name === 'export-chat');
-  if (!command?.shortcut) return;
   const footer = document.querySelector('footer')!;
+  if (!command?.shortcut || footer.querySelector('kbd')) return;
   const kbd = document.createElement('kbd');
   kbd.textContent = command.shortcut;
   footer.append(document.createElement('br'), kbd, ' exports with these settings, from the page.');
@@ -258,6 +275,12 @@ async function init() {
     return;
   }
   const site = SOURCES[adapter.source].name;
+  // Sites beyond ChatGPT and Claude are asked for the first time they are used.
+  const origins = originsFor(adapter.source);
+  if (origins.length && !(await browser.permissions.contains({ origins }))) {
+    askForSite(site, origins);
+    return;
+  }
   const state = await ping(tabId);
   if (!state) {
     chatLabel.textContent = `Reload the ${site} tab, then try again.`;

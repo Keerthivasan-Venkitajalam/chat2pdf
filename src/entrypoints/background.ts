@@ -1,3 +1,4 @@
+import { OPTIONAL_SITES } from '@/adapters/sites';
 import { CONSENT_NEEDED, hasConsent } from '@/consent';
 import type { RuntimeMessage } from '@/messaging';
 import { toBase64 } from '@/messaging';
@@ -54,7 +55,24 @@ async function exportTab(tabId: number): Promise<{ ok: boolean; error?: string; 
   return browser.tabs.sendMessage(tabId, { type: 'c2p:start', options: storedOptions(options) } satisfies RuntimeMessage);
 }
 
+const SITE_SCRIPT = 'c2p-sites';
+
+/** Registers the content script for every optional site the user has allowed (and only those). */
+async function syncSiteScripts(): Promise<void> {
+  const allowed: string[] = [];
+  for (const site of Object.values(OPTIONAL_SITES)) if (await browser.permissions.contains({ origins: site!.pages })) allowed.push(...site!.pages);
+  const existing = await browser.scripting.getRegisteredContentScripts({ ids: [SITE_SCRIPT] }).catch(() => []);
+  if (existing.length) await browser.scripting.unregisterContentScripts({ ids: [SITE_SCRIPT] });
+  if (allowed.length)
+    await browser.scripting.registerContentScripts([{ id: SITE_SCRIPT, matches: allowed, js: ['content-scripts/content.js'], runAt: 'document_idle' }]);
+}
+
 export default defineBackground(() => {
+  // The script registry does not always survive a browser restart, so it is rebuilt on start.
+  syncSiteScripts().catch((e) => console.warn('[Chat2PDF] site scripts', e));
+  browser.permissions.onAdded.addListener(() => syncSiteScripts().catch(() => {}));
+  browser.permissions.onRemoved.addListener(() => syncSiteScripts().catch(() => {}));
+
   browser.commands?.onCommand.addListener(async (command, tab) => {
     if (command !== 'export-chat') return;
     const id = tab?.id ?? (await browser.tabs.query({ active: true, currentWindow: true }))[0]?.id;

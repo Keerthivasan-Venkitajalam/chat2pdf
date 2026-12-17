@@ -58,7 +58,8 @@ jobs:
         run: npm run fonts
       - run: npx playwright install --with-deps chromium firefox webkit
       - name: Chrome build, end to end against mock chat sites
-        run: npm run build && npm run e2e
+        # Test builds ask for every site at install: automation can't answer a permission prompt.
+        run: C2P_ALL_HOSTS=1 npm run build && npm run e2e
       - name: Firefox build, end to end
         run: npm run e2e:firefox
       - name: Website and web version, in three browsers

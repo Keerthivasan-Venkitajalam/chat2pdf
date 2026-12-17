@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+
+### Added
+- **Obsidian vault** when several chats are exported as Markdown: every chat is a note in `Chats/`, its images in `attachments/`, its title as an alias, and a home note links them all. Unzip it and open the folder as a vault. The web page index is still there.
+
+### Changed
+- **Fewer permissions at install.** Chat2PDF asks only for ChatGPT and Claude when it is installed. Gemini, Perplexity, Grok and DeepSeek are asked for the first time you export from them, with an "Allow on Gemini" button in the popup; the exporter is then added to that site. Browsers normally keep the sites an existing installation already had; where one does not, the popup asks once.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
@@ -109,7 +117,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
 
-[Unreleased]: ../../compare/v0.8.0...HEAD
+[Unreleased]: ../../compare/v0.9.0...HEAD
+[0.9.0]: ../../compare/v0.8.0...v0.9.0
 [0.8.0]: ../../compare/v0.7.0...v0.8.0
 [0.7.0]: ../../compare/v0.6.0...v0.7.0
 [0.6.0]: ../../compare/v0.5.0...v0.6.0

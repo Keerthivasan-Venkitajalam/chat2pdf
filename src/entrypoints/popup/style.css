@@ -940,3 +940,11 @@ button.secondary.done {
 .cite-menu[hidden] {
   display: none;
 }
+body:not([data-scope="many"]) .many-only {
+  display: none;
+}
+button.allow {
+  margin-top: 10px;
+  height: 32px;
+  font-size: 13px;
+}

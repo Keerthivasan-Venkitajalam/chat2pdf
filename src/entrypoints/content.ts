@@ -1,4 +1,4 @@
-import { adapterFor, MATCHES } from '@/adapters';
+import { adapterFor, CORE_MATCHES } from '@/adapters';
 import { base64Chunks, concatBytes, EXPORT_PORT, fromBase64, type PortIn, type PortOut, type RuntimeMessage } from '@/messaging';
 import { runBatch } from '@/batch';
 import { CONSENT_NEEDED, hasConsent } from '@/consent';
@@ -13,8 +13,10 @@ import { DEFAULT_OPTIONS, SOURCES, type ChatSummary, type Conversation, type Exp
 // Release builds compile this out.
 const E2E = (import.meta.env as Record<string, string | undefined>).VITE_C2P_E2E === '1';
 
+// Declared for the sites asked for at install. The background registers the same script for each
+// optional site once it is allowed (see syncSiteScripts).
 export default defineContentScript({
-  matches: MATCHES,
+  matches: CORE_MATCHES,
   runAt: 'document_idle',
   main() {
     // The popup may inject this script into tabs opened before installation.

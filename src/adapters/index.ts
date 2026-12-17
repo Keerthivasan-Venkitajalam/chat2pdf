@@ -13,13 +13,4 @@ export function adapterFor(url: string | URL): SiteAdapter | undefined {
   return ADAPTERS.find((a) => a.hosts.includes(host));
 }
 
-/** Content-script match patterns for every supported site. */
-export const MATCHES = [
-  'https://chatgpt.com/*',
-  'https://claude.ai/*',
-  'https://gemini.google.com/*',
-  'https://www.perplexity.ai/*',
-  'https://perplexity.ai/*',
-  'https://grok.com/*',
-  'https://chat.deepseek.com/*',
-];
+export { CORE_MATCHES, MATCHES, OPTIONAL_ASSET_HOSTS, OPTIONAL_MATCHES, OPTIONAL_SITES, originsFor } from './sites';

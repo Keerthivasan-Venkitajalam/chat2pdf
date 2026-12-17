@@ -110,7 +110,7 @@ describe('running a batch', () => {
 describe('the ZIP', () => {
   const now = new Date(2026, 11, 13);
   it('dates files, numbers repeated titles and unpacks Markdown folders', () => {
-    const md = zipSync({ 'conversation.md': strToU8('# Hi'), 'assets/a.png': new Uint8Array([1]) });
+    const md = zipSync({ 'conversation.md': strToU8('---\ntitle: "Ünïcode & #1"\n---\n\n![a](assets/a.png)\n'), 'assets/a.png': new Uint8Array([1]) });
     const { bytes, filename } = zipBatch(
       [
         {
@@ -128,12 +128,18 @@ describe('the ZIP', () => {
     );
     expect(filename).toBe('ChatGPT chats 2026-12-13 (3 chats).zip');
     const files = unzipSync(bytes);
+    // Markdown chats become notes of an Obsidian vault, with a home note linking them.
     expect(Object.keys(files).sort()).toEqual(
-      ['2026-12-10 Plan.pdf', '2026-12-10 plan (2).pdf', 'index.html', 'Ünïcode & #1/assets/a.png', 'Ünïcode & #1/conversation.md'].sort(),
+      ['2026-12-10 Plan.pdf', '2026-12-10 plan (2).pdf', 'index.html', 'attachments/Ünïcode & #1/a.png', 'Chats/Ünïcode & #1.md', 'ChatGPT chats.md'].sort(),
     );
+    const note = strFromU8(files['Chats/Ünïcode & #1.md']);
+    expect(note).toContain(`](../attachments/${encodeURIComponent('Ünïcode & #1')}/a.png)`);
+    expect(note).not.toContain('](assets/');
+    expect(note).toContain('aliases: ["Ünïcode & #1"]');
+    expect(strFromU8(files['ChatGPT chats.md'])).toContain('- [[Chats/Ünïcode & #1|Ünïcode & #1]]');
     const index = strFromU8(files['index.html']);
     // Links must survive spaces, # and & in titles.
-    expect(index).toContain(`href="${encodeURIComponent('Ünïcode & #1')}/conversation.md"`);
+    expect(index).toContain(`href="Chats/${encodeURIComponent('Ünïcode & #1')}.md"`);
     expect(index).toContain('1 image could not be downloaded');
     expect(index).not.toContain('Not exported');
   });

@@ -17,6 +17,11 @@ The two largest exporters (about 200,000 users each on the Chrome Web Store) lim
 - A one-time, dismissible rating note after a few exports.
 - Tags in Markdown front matter for Obsidian.
 
+## Done in 0.9.0
+
+- Optional permissions: only ChatGPT and Claude are asked for at install; the other sites when first used.
+- Obsidian vault export for several chats in Markdown.
+
 ## Done in 0.8.0
 
 - "Cite this chat" (APA, MLA, Chicago, BibTeX).
@@ -28,8 +33,6 @@ The two largest exporters (about 200,000 users each on the Chrome Web Store) lim
 | # | What | Who it is for | Size |
 |---|---|---|---|
 | 1 | **NotebookLM** (now "Gemini Notebook"): chats and notes, with citations as footnotes. It has no PDF download, and a single-purpose exporter for it claims 40,000 installs. Needs a signed-in session to study the page data. | Students, researchers | M |
-| 4 | **Optional permissions** for the experimental sites (Gemini, Perplexity, Grok, DeepSeek), asked the first time they are used, so the install prompt only names ChatGPT and Claude. | Everyone; store review | M |
-| 5 | **Obsidian vault export**: a folder of notes with front matter, assets and wiki links, for the several-chats ZIP. | Developers, researchers | M |
 | 6 | **Translations, first wave**: Spanish, Simplified and Traditional Chinese, Japanese, Korean, German, French, Brazilian Portuguese, for the popup and the store listings. | Growth outside English | M |
 | 8 | **ChatGPT Projects and Claude Projects** chats, and the newest Claude Code sessions. | Teams | M |
 | 9 | **Themes**: Academic, Editorial and Terminal looks for the PDF. | Writers, teachers | M |
