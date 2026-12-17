@@ -149,6 +149,8 @@ let failures = 0;
 const check = (ok, label) => {
   console.log(`${ok ? '✓' : '✗'} ${label}`);
   if (!ok) failures++;
+  // In GitHub Actions, a failed check also becomes an annotation on the run.
+  if (!ok && process.env.GITHUB_ACTIONS) console.log(`::error title=e2e::${String(label).replace(/\r?\n/g, ' ')}`);
 };
 
 try {
