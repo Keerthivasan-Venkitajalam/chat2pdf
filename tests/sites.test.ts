@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { adapterFor } from '../src/adapters';
 import { parseClaude } from '../src/adapters/claude/parse';
 import { parseGeminiDom } from '../src/adapters/gemini/capture';
-import { parseNotebookDom } from '../src/adapters/notebook/capture';
+import { notebookId, parseNotebookDom } from '../src/adapters/notebook/capture';
 import { parsePerplexity } from '../src/adapters/perplexity/capture';
 import { renderPdf } from '../src/engine/pdf';
 import { filterConversation } from '../src/model/filter';
@@ -118,6 +118,11 @@ describe('Gemini Notebook adapter (DOM)', () => {
     expect(steps).toMatch(/^## Building a tank/);
     expect(steps).toContain('1.  Survey the catchment.[^a3-1]');
     expect(steps).toContain('`bentonite`');
+  });
+
+  it('reads notebook ids from addresses', () => {
+    expect(notebookId('/notebook/0a1b2c3d-1111-2222-3333-444455556666')).toBe('0a1b2c3d-1111-2222-3333-444455556666');
+    expect(notebookId('/')).toBeNull();
   });
 
   it('is found by its address, old and new', () => {

@@ -48,7 +48,8 @@ const ATTRIBUTES = ['title', 'aria-label', 'placeholder'];
 /** Translates a page's text and labels in place: every text node and label that has a translation. */
 export function translatePage(root: Element): void {
   if (!currentLocale) return;
-  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  // 4 is NodeFilter.SHOW_TEXT (spelled out so it also runs where NodeFilter is not a global).
+  const walker = root.ownerDocument.createTreeWalker(root, 4);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const raw = n.nodeValue ?? '';
     const key = raw.replace(/\s+/g, ' ').trim();

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
-import { DICTIONARIES, pickLocale, setLocale, t } from '../src/i18n';
+import { DICTIONARIES, locale, pickLocale, setLocale, t, translatePage } from '../src/i18n';
 import { PROFILES } from '../src/model/reading';
 import { ROOT } from './helpers';
 
@@ -75,5 +75,21 @@ describe('translations', () => {
     expect(t('Export {n} Chats', { n: 3 })).toMatch(/3/);
     setLocale(undefined);
     expect(t('Export {n} Chats', { n: 3 })).toBe('Export 3 Chats');
+  });
+
+  it('translate a page in place: text, labels and placeholders', () => {
+    const { document } = parseHTML(
+      '<html><body><p> Reading comfort </p><button title="Copy the chat to paste into Google Docs, Notion, Word or an email">Copy</button><input placeholder="Search titles"><span>Untranslated words</span></body></html>',
+    );
+    setLocale('fr');
+    expect(locale()).toBe('fr');
+    translatePage(document.body as unknown as Element);
+    expect(document.querySelector('p')?.textContent).toBe(' Confort de lecture ');
+    expect(document.querySelector('button')?.textContent).toBe('Copier');
+    expect(document.querySelector('button')?.getAttribute('title')).toContain('Google Docs');
+    expect(document.querySelector('input')?.getAttribute('placeholder')).toBe('Rechercher des titres');
+    expect(document.querySelector('span')?.textContent).toBe('Untranslated words');
+    setLocale(undefined);
+    expect(locale()).toBe('en');
   });
 });
