@@ -1,6 +1,6 @@
 {
   "name": "chat2pdf",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Export ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats to typeset PDF, Word, web pages, Markdown, JSON and text, entirely on your device.",
   "private": true,
   "type": "module",

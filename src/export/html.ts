@@ -73,7 +73,7 @@ export function renderHtml(conv: Conversation, opts: ExportOptions, fonts?: Html
 </nav>
 <main id="chat">
 <header class="doc-head">
-<p class="kicker">${r.minimal ? '' : `<img class="logo" src="${svgDataUrl(siteIcon(conv.source, '#1f2328'))}" alt="" data-mono="${conv.source === 'chatgpt' || conv.source === 'grok'}">`}${esc(site.name)}</p>
+<p class="kicker">${r.minimal ? '' : `<img class="logo" src="${svgDataUrl(siteIcon(conv.source, '#1f2328'))}" alt="" data-mono="${['chatgpt', 'grok', 'notebook'].includes(conv.source)}">`}${esc(site.name)}</p>
 <h1>${esc(conv.title)}</h1>
 <p class="meta">${esc(meta)}${conv.url && /^https:/.test(conv.url) ? ` · <a href="${esc(conv.url)}">Open original</a>` : ''}</p>
 <button type="button" class="theme" aria-label="Switch between light and dark">◐</button>
@@ -104,7 +104,7 @@ function turn(m: Message, i: number, ctx: Ctx): string {
   const model = !user && m.model && m.model !== ctx.conv.model ? m.model : undefined;
   const body = m.blocks.map((b) => block(b, ctx)).join('\n');
   return `<article class="turn ${m.role}" id="m${i + 1}" aria-label="${esc(label)}">
-<h2 class="who">${ctx.opts.reading.minimal ? '' : `<span class="avatar"><img src="${user ? ctx.avatars.user : ctx.avatars.assistant}" alt=""${!user && (ctx.conv.source === 'chatgpt' || ctx.conv.source === 'grok') ? ' data-mono="true"' : ''}></span>`}<span class="name">${esc(label)}</span>${model ? `<span class="tag">${esc(model)}</span>` : ''}${time ? `<time>${esc(time)}</time>` : ''}<a class="anchor" href="#m${i + 1}" aria-label="Link to this message">#</a></h2>
+<h2 class="who">${ctx.opts.reading.minimal ? '' : `<span class="avatar"><img src="${user ? ctx.avatars.user : ctx.avatars.assistant}" alt=""${!user && ['chatgpt', 'grok', 'notebook'].includes(ctx.conv.source) ? ' data-mono="true"' : ''}></span>`}<span class="name">${esc(label)}</span>${model ? `<span class="tag">${esc(model)}</span>` : ''}${time ? `<time>${esc(time)}</time>` : ''}<a class="anchor" href="#m${i + 1}" aria-label="Link to this message">#</a></h2>
 <div class="body">${body}</div>
 </article>`;
 }

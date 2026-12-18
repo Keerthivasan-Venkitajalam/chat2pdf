@@ -6,7 +6,7 @@ import { DEFAULT_READING, type ReadingOptions } from './reading';
 
 export type Role = 'user' | 'assistant';
 
-export type Source = 'chatgpt' | 'claude' | 'gemini' | 'perplexity' | 'grok' | 'deepseek';
+export type Source = 'chatgpt' | 'claude' | 'gemini' | 'perplexity' | 'grok' | 'deepseek' | 'notebook';
 
 /** Display names and accent colours per assistant. */
 export const SOURCES: Record<Source, { name: string; assistant: string; accent: string; accentDark: string }> = {
@@ -16,6 +16,8 @@ export const SOURCES: Record<Source, { name: string; assistant: string; accent: 
   perplexity: { name: 'Perplexity', assistant: 'Perplexity', accent: '#20808d', accentDark: '#3fb6c4' },
   grok: { name: 'Grok', assistant: 'Grok', accent: '#3b3f46', accentDark: '#c9ccd3' },
   deepseek: { name: 'DeepSeek', assistant: 'DeepSeek', accent: '#4d6bfe', accentDark: '#8fa2ff' },
+  // Gemini Notebook, formerly NotebookLM.
+  notebook: { name: 'Gemini Notebook', assistant: 'Gemini Notebook', accent: '#3c4043', accentDark: '#c4c7c5' },
 };
 
 export interface Conversation {

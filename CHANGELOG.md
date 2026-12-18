@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-18
+
+### Added
+- **Gemini Notebook** (notebook.google.com, formerly NotebookLM): exports an open notebook with its title, the notebook summary, the list of sources and the chat. Each citation becomes a footnote naming the source it points to, and tables, headings, lists and code keep their shape. Asked for the first time you use it, like the other optional sites; experimental, since it reads the page.
+- **The popup in nine languages**: English, Spanish, German, French, Brazilian Portuguese, Japanese, Korean, and Simplified and Traditional Chinese, chosen from the browser's language. The extension's name and description in the browser and the stores are translated too. Progress messages from the chat page are still in English.
+
+### Fixed
+- Tables in chats read from the page (Gemini, Gemini Notebook) are converted without parsing HTML strings, which pages that enforce Trusted Types refuse.
+
 ## [0.9.0] - 2026-12-18
 
 ### Added
@@ -117,7 +126,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
 
-[Unreleased]: ../../compare/v0.9.0...HEAD
+[Unreleased]: ../../compare/v0.10.0...HEAD
+[0.10.0]: ../../compare/v0.9.0...v0.10.0
 [0.9.0]: ../../compare/v0.8.0...v0.9.0
 [0.8.0]: ../../compare/v0.7.0...v0.8.0
 [0.7.0]: ../../compare/v0.6.0...v0.7.0

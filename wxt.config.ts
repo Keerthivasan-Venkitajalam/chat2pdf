@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'wxt';
 import { engineFiles } from './scripts/engine-files.mjs';
 import { noEval } from './scripts/no-eval.mjs';
@@ -6,8 +7,12 @@ import { CORE_MATCHES, OPTIONAL_ASSET_HOSTS, OPTIONAL_MATCHES } from './src/adap
 // The Chrome Web Store rejects a package whose description is longer than 132 characters.
 // Name chat sites sparingly here and in the store listing: the Chrome Web Store rejects a list of
 // product names as keyword spam.
-const DESCRIPTION = 'Turn your AI chat conversations into typeset PDF, Word, web page and Markdown documents, privately on your device.';
-if (DESCRIPTION.length > 132) throw new Error(`The manifest description is ${DESCRIPTION.length} characters; the Chrome Web Store allows 132.`);
+// The name and description are translated in public/_locales (English is the default).
+for (const dir of readdirSync('public/_locales')) {
+  const m = JSON.parse(readFileSync(`public/_locales/${dir}/messages.json`, 'utf8'));
+  if (m.extDescription.message.length > 132)
+    throw new Error(`The ${dir} description is ${m.extDescription.message.length} characters; the Chrome Web Store allows 132.`);
+}
 
 // Asked for at install: ChatGPT and Claude and the hosts their files come from. The other sites
 // are optional, asked for the first time they are used, so the install prompt stays short.
@@ -31,9 +36,10 @@ export default defineConfig({
     const chromium = browser !== 'firefox' && browser !== 'safari';
     const csp = "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'";
     return {
-      name: 'Chat2PDF – AI chats to PDF, Word & Markdown',
-      short_name: 'Chat2PDF',
-      description: DESCRIPTION,
+      name: '__MSG_extName__',
+      short_name: '__MSG_extShortName__',
+      description: '__MSG_extDescription__',
+      default_locale: 'en',
       // Safari has no downloads API; files are then saved from the page instead.
       permissions: ['storage', 'scripting', ...(browser === 'safari' ? [] : ['downloads']), ...(chromium ? ['offscreen'] : [])],
       host_permissions: ALL_AT_INSTALL || mode === 'e2e' ? [...HOSTS, ...OPTIONAL_HOSTS] : HOSTS,
@@ -46,9 +52,9 @@ export default defineConfig({
       content_security_policy: manifestVersion === 3 ? { extension_pages: csp } : (csp as any),
       // offscreen.getContexts, and :has() in the styles.
       ...(chromium ? { minimum_chrome_version: '116' } : {}),
-      action: { default_title: 'Export this chat' },
+      action: { default_title: '__MSG_actionTitle__' },
       commands: {
-        'export-chat': { suggested_key: { default: 'Alt+Shift+P' }, description: 'Export this chat with your last settings' },
+        'export-chat': { suggested_key: { default: 'Alt+Shift+P' }, description: '__MSG_exportCommand__' },
       },
       icons: { 16: 'icon/16.png', 32: 'icon/32.png', 48: 'icon/48.png', 128: 'icon/128.png' },
       ...(browser === 'firefox'

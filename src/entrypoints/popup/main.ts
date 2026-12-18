@@ -3,12 +3,19 @@ import { siteIcon, svgDataUrl } from '@/brand';
 import { giveConsent, hasConsent } from '@/consent';
 import type { RuntimeMessage } from '@/messaging';
 import { FONTS, normaliseReading, PROFILES, TINTS, wordAnchorRuns, type Profile, type ReadingOptions } from '@/model/reading';
+import { locale, pickLocale, setLocale, t, translatePage } from '@/i18n';
 import { CITE_STYLES, type CiteInput, citation } from '@/model/cite';
 import { FORMATS, storedOptions } from '@/model/stored-options';
 import { type ChatSummary, SOURCES, type ExportOptions, type Format } from '@/model/types';
 import { installSpringEasings, revealPanel, Spring, SPRINGS, springDetails } from '@/ui/spring';
 
 installSpringEasings();
+// The popup in the browser's language (English when there is no translation).
+// ?lang=ja picks a language directly, for screenshots and tests.
+const forced = new URLSearchParams(location.search).get('lang');
+setLocale(pickLocale(forced ? [forced] : (navigator.languages ?? [navigator.language])));
+document.documentElement.lang = locale();
+translatePage(document.body);
 
 const form = document.querySelector<HTMLFormElement>('#form')!;
 const button = document.querySelector<HTMLButtonElement>('#export')!;
@@ -129,7 +136,7 @@ function updateReadingUi(r: ReadingOptions) {
       max = Number(el.max);
     el.style.setProperty('--p', `${((Number(el.value) - min) / (max - min)) * 100}%`);
   });
-  profileHelp.textContent = r.profile === 'custom' ? 'Your own settings.' : PROFILES[r.profile].description;
+  profileHelp.textContent = t(r.profile === 'custom' ? 'Your own settings.' : PROFILES[r.profile].description);
 
   const s = preview.style;
   s.fontFamily = `"${FONTS[r.font].family}", system-ui, sans-serif`;
@@ -183,7 +190,13 @@ function applyFormat(format: Format) {
 /** Persisted options: everything but the per-chat message choice. */
 const storable = (o: ExportOptions): ExportOptions => ({ ...o, messageIds: undefined });
 const exportLabel = () =>
-  many() ? `Export ${selected.size || ''} Chat${selected.size === 1 ? '' : 's'}`.replace('  ', ' ') : `Export ${FORMAT_NAMES[readForm().format]}`;
+  many()
+    ? selected.size === 1
+      ? t('Export 1 Chat')
+      : selected.size
+        ? t('Export {n} Chats', { n: selected.size })
+        : t('Export Chats')
+    : t('Export {format}', { format: t(FORMAT_NAMES[readForm().format]) });
 
 function showStatus(message: string, fraction?: number, state: 'running' | 'done' | 'error' = 'running') {
   status.hidden = false;
@@ -200,14 +213,14 @@ function showStatus(message: string, fraction?: number, state: 'running' | 'done
   if (state !== 'running') batchRunning = false;
   button.classList.toggle('stop', stoppable);
   if (stoppable) {
-    if (button.textContent !== 'Stopping…') {
+    if (button.textContent !== t('Stopping…')) {
       button.disabled = false;
-      button.textContent = 'Stop and Save';
+      button.textContent = t('Stop and Save');
     }
     return;
   }
   button.disabled = state === 'running' || (many() && !canExportMany());
-  button.textContent = state === 'running' ? 'Exporting…' : exportLabel();
+  button.textContent = state === 'running' ? t('Exporting…') : exportLabel();
 }
 
 /** Makes sure our content script is in the tab (it isn't in tabs opened before install). */
@@ -229,13 +242,13 @@ async function ping(
 
 /** Asks to read a site that is not allowed at install, then carries on. */
 function askForSite(site: string, origins: string[]) {
-  chatLabel.textContent = `Chat2PDF needs your permission to read ${site} chats. It asks once, and nothing leaves your device.`;
-  const allow = Object.assign(document.createElement('button'), { type: 'button', className: 'allow', textContent: `Allow on ${site}` });
+  chatLabel.textContent = t('Chat2PDF needs your permission to read {site} chats. It asks once, and nothing leaves your device.', { site });
+  const allow = Object.assign(document.createElement('button'), { type: 'button', className: 'allow', textContent: t('Allow on {site}', { site }) });
   allow.addEventListener('click', async () => {
     // Called first in the click, so the browser treats it as the user's request.
     const granted = await browser.permissions.request({ origins }).catch(() => false);
     if (!granted) {
-      chatLabel.textContent = `Without permission Chat2PDF can't read ${site}. You can allow it any time from here.`;
+      chatLabel.textContent = t("Without permission Chat2PDF can't read {site}. You can allow it any time from here.", { site });
       return;
     }
     allow.remove();
@@ -270,7 +283,7 @@ async function init() {
   tabId = tab?.id;
   const adapter = tab?.url ? adapterFor(tab.url) : undefined;
   if (!tabId || !adapter) {
-    chatLabel.textContent = 'Open a ChatGPT, Claude, Gemini, Perplexity, Grok or DeepSeek conversation to export it.';
+    chatLabel.textContent = t('Open a ChatGPT, Claude, Gemini, Perplexity, Grok or DeepSeek conversation, or a Gemini Notebook, to export it.');
     archiveLink.hidden = false;
     return;
   }
@@ -283,12 +296,12 @@ async function init() {
   }
   const state = await ping(tabId);
   if (!state) {
-    chatLabel.textContent = `Reload the ${site} tab, then try again.`;
+    chatLabel.textContent = t('Reload the {site} tab, then try again.', { site });
   } else if (!state.conversation && !state.list) {
-    chatLabel.textContent = `Open a ${site} conversation (not the home page).`;
+    chatLabel.textContent = t('Open a {site} conversation (not the home page).', { site });
   } else {
     const title = (tab.title ?? '').replace(/\s*[-|]\s*(ChatGPT|Claude|Gemini|Perplexity|Grok|DeepSeek)$/i, '').trim();
-    chatLabel.textContent = state.conversation ? title || `${site} conversation` : 'Pick chats below, or open one to export it.';
+    chatLabel.textContent = state.conversation ? title || t('{site} conversation', { site }) : t('Pick chats below, or open one to export it.');
     scope.hidden = !state.list;
     chatLabel.title = chatLabel.textContent;
     const dark = matchMedia('(prefers-color-scheme: dark)').matches;
@@ -298,8 +311,8 @@ async function init() {
       width: 13,
       height: 13,
     });
-    siteLabel.replaceChildren(logo, state.experimental ? `${site} · experimental` : site);
-    siteLabel.title = state.experimental ? `${site} is read from the page, so a site redesign can break it.` : '';
+    siteLabel.replaceChildren(logo, state.experimental ? t('{site} · experimental', { site }) : site);
+    siteLabel.title = state.experimental ? t('{site} is read from the page, so a site redesign can break it.', { site }) : '';
     button.disabled = state.busy;
     if (!state.conversation) {
       // On the site's home page there is no open chat, but the history can still be exported.
@@ -313,7 +326,7 @@ async function init() {
       // Reopened while an export runs: follow it, and let a batch be stopped.
       jobId = state.job;
       batchRunning = !!state.batch;
-      showStatus(batchRunning ? 'Exporting several chats…' : 'An export is already running in this tab.');
+      showStatus(batchRunning ? t('Exporting several chats…') : t('An export is already running in this tab.'));
     }
   }
 }
@@ -434,9 +447,9 @@ function filterChats() {
 function updateChatCount() {
   chatsCount.textContent =
     selected.size > MAX_CHATS
-      ? `${selected.size} selected; at most ${MAX_CHATS} at a time`
+      ? t('{n} selected; at most {max} at a time', { n: selected.size, max: MAX_CHATS })
       : known.size
-        ? `${selected.size} of ${known.size}${nextPage ? '+' : ''} selected`
+        ? t('{n} of {total} selected', { n: selected.size, total: `${known.size}${nextPage ? '+' : ''}` })
         : '';
   if (!many() || (!status.hidden && status.dataset.state === 'running')) return;
   button.disabled = !canExportMany();
@@ -465,7 +478,7 @@ let pickerLoaded = false;
 
 async function loadPicker() {
   if (pickerLoaded || !tabId) return;
-  pickerList.replaceChildren(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'Reading the conversation…' }));
+  pickerList.replaceChildren(Object.assign(document.createElement('li'), { className: 'empty', textContent: t('Reading the conversation…') }));
   pickerCount.textContent = '';
   try {
     const res = await browser.tabs.sendMessage(tabId, { type: 'c2p:outline' } satisfies RuntimeMessage);
@@ -493,7 +506,7 @@ async function loadPicker() {
 function updatePickerCount() {
   const boxes = [...pickerList.querySelectorAll<HTMLInputElement>('input')];
   const n = boxes.filter((b) => b.checked).length;
-  pickerCount.textContent = boxes.length ? `${n} of ${boxes.length} selected` : '';
+  pickerCount.textContent = boxes.length ? t('{n} of {total} selected', { n, total: boxes.length }) : '';
   if (!picker.hidden) button.disabled = n === 0 || (!status.hidden && status.dataset.state === 'running');
 }
 
@@ -516,14 +529,14 @@ form.addEventListener('submit', async (e) => {
   if (!tabId) return;
   if (batchRunning) {
     button.disabled = true;
-    button.textContent = 'Stopping…';
+    button.textContent = t('Stopping…');
     await browser.tabs.sendMessage(tabId, { type: 'c2p:stop' } satisfies RuntimeMessage).catch(() => {});
     return;
   }
   const options = readForm();
   await browser.storage.local.set({ options: storable(options) });
   batchRunning = many();
-  showStatus('Starting…', 0.02);
+  showStatus(t('Starting…'), 0.02);
   try {
     const request: RuntimeMessage = many()
       ? // In list order (most recent first), whatever order they were ticked in.
@@ -575,7 +588,7 @@ copyButton.addEventListener('click', async () => {
   const options = readForm();
   await browser.storage.local.set({ options: storable(options) });
   copyButton.disabled = true;
-  showStatus('Copying…', 0.3);
+  showStatus(t('Copying…'), 0.3);
   // The clipboard is written now, while the click still counts as the user's, with the
   // content filled in when the page has rendered it.
   const html = browser.tabs.sendMessage(tabId, { type: 'c2p:copy', options } satisfies RuntimeMessage).then((res) => {
@@ -589,11 +602,11 @@ copyButton.addEventListener('click', async () => {
         'text/plain': html.then((h) => new Blob([plainText(h)], { type: 'text/plain' })),
       }),
     ]);
-    showStatus('Copied. Paste it into Google Docs, Notion, Word or an email.', 1, 'done');
-    copyButton.textContent = 'Copied';
+    showStatus(t('Copied. Paste it into Google Docs, Notion, Word or an email.'), 1, 'done');
+    copyButton.textContent = t('Copied');
     copyButton.classList.add('done');
     setTimeout(() => {
-      copyButton.textContent = 'Copy';
+      copyButton.textContent = t('Copy');
       copyButton.classList.remove('done');
     }, 2500);
     countSuccess().catch(() => {});
@@ -602,7 +615,7 @@ copyButton.addEventListener('click', async () => {
       () => undefined,
       (err: unknown) => (err instanceof Error ? err.message : String(err)),
     );
-    showStatus(failed ?? `Could not copy: ${e instanceof Error ? e.message : String(e)}`, undefined, 'error');
+    showStatus(failed ?? t('Could not copy: {error}', { error: e instanceof Error ? e.message : String(e) }), undefined, 'error');
   } finally {
     copyButton.disabled = button.disabled;
   }
@@ -621,7 +634,7 @@ new MutationObserver(() => {
 handoffButton.addEventListener('click', async () => {
   if (!tabId) return;
   const options = readForm();
-  showStatus('Preparing the chat for another assistant…', 0.3);
+  showStatus(t('Preparing the chat for another assistant…'), 0.3);
   const res = browser.tabs.sendMessage(tabId, { type: 'c2p:handoff', options } satisfies RuntimeMessage).then((r) => {
     if (!r?.ok) throw new Error(r?.error ?? 'The page did not respond. Reload it and try again.');
     return r as { text: string; tokens: number; omitted: number; incomplete?: string };
@@ -630,9 +643,8 @@ handoffButton.addEventListener('click', async () => {
     // Written while the click still counts as the user's; the text follows when ready.
     await navigator.clipboard.write([new ClipboardItem({ 'text/plain': res.then((r) => new Blob([r.text], { type: 'text/plain' })) })]);
     const r = await res;
-    const size = `about ${r.tokens.toLocaleString('en-US')} tokens`;
     showStatus(
-      `Copied (${size}${r.omitted ? `; ${r.omitted} earlier message${r.omitted === 1 ? '' : 's'} left out to fit` : ''}). Paste it into a new chat in any assistant.${r.incomplete ? ` ${r.incomplete}` : ''}`,
+      `${t('Copied (about {tokens} tokens).', { tokens: r.tokens.toLocaleString(locale()) })}${r.omitted ? ` ${t('{n} earlier messages left out to fit.', { n: r.omitted })}` : ''} ${t('Paste it into a new chat in any assistant.')}${r.incomplete ? ` ${r.incomplete}` : ''}`,
       1,
       'done',
     );
@@ -641,7 +653,7 @@ handoffButton.addEventListener('click', async () => {
       () => undefined,
       (err: unknown) => (err instanceof Error ? err.message : String(err)),
     );
-    showStatus(failed ?? `Could not copy: ${e instanceof Error ? e.message : String(e)}`, undefined, 'error');
+    showStatus(failed ?? t('Could not copy: {error}', { error: e instanceof Error ? e.message : String(e) }), undefined, 'error');
   }
 });
 
@@ -659,14 +671,14 @@ citeButton.addEventListener('click', () => {
   citeMenu.replaceChildren(
     ...CITE_STYLES.map(([style, label]) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', className: 'chip-button', textContent: label });
-      b.title = `Copy a ${label} reference`;
+      b.title = t('Copy a {style} reference', { style: label });
       b.addEventListener('click', async () => {
         const text = citeInput!.then((c) => citation(c, style));
         try {
           await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((t) => new Blob([t], { type: 'text/plain' })) })]);
-          showStatus(`${label} reference copied: ${(await text).split('\n')[0].slice(0, 120)}`, 1, 'done');
+          showStatus(t('{style} reference copied: {text}', { style: label, text: (await text).split('\n')[0].slice(0, 120) }), 1, 'done');
         } catch (e) {
-          showStatus(`Could not make the reference: ${e instanceof Error ? e.message : String(e)}`, undefined, 'error');
+          showStatus(t('Could not make the reference: {error}', { error: e instanceof Error ? e.message : String(e) }), undefined, 'error');
         }
       });
       return b;

@@ -39,7 +39,13 @@ export function htmlToMarkdown(el: Element): string {
     filter: 'table',
     replacement: (_content, node) => {
       const rows = [...(node as Element).querySelectorAll('tr')].map((tr) =>
-        [...tr.querySelectorAll('th, td')].map((c) => td.turndown(c.innerHTML).replace(/\n+/g, ' ').replace(/\|/g, '\\|').trim()),
+        [...tr.querySelectorAll('th, td')].map((c) =>
+          td
+            .turndown(c as HTMLElement)
+            .replace(/\n+/g, ' ')
+            .replace(/\|/g, '\\|')
+            .trim(),
+        ),
       );
       if (!rows.length) return '';
       const width = Math.max(...rows.map((r) => r.length));

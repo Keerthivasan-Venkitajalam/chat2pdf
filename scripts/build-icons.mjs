@@ -30,6 +30,7 @@ const SITES = {
   perplexity: clean(lobe('perplexity-color')),
   grok: clean(lobe('grok')),
   deepseek: clean(lobe('deepseek-color')),
+  notebook: clean(lobe('notebooklm')),
 };
 
 // slug → [display name, aliases]

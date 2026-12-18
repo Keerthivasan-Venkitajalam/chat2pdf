@@ -67,7 +67,7 @@ Name chat sites once. Version 0.4.1 was rejected for keyword spam because the su
 | `scripting` | Adds the exporter to chat tabs that were already open before the extension was installed, so the user doesn't have to reload them, and registers it for the optional sites the user allows. |
 | Host access: chatgpt.com, claude.ai | Reads the conversation open in the tab, through the same requests the chat page makes with the user's existing session, when the user presses Export. When the user chooses "Several chats", it also reads the list of their chats and the ones they tick. |
 | Host access: *.oaiusercontent.com, images.openai.com | Downloads the images inside that conversation so they appear in the exported file. |
-| Optional host access: gemini.google.com, perplexity.ai (and www.), grok.com, chat.deepseek.com, and their image hosts *.googleusercontent.com and assets.grok.com | Not asked at install. Requested from the popup, with an "Allow on Gemini" (etc.) button, the first time the user tries to export from that site; used as above. |
+| Optional host access: gemini.google.com, perplexity.ai (and www.), grok.com, chat.deepseek.com, notebook.google.com (and notebooklm.google.com), and the image hosts *.googleusercontent.com and assets.grok.com | Not asked at install. Requested from the popup, with an "Allow on Gemini" (etc.) button, the first time the user tries to export from that site; used as above. |
 
 **Remote code:** None. All code ships in the package. The WebAssembly typesetter is bundled. Font files downloaded on demand are data, not code.
 

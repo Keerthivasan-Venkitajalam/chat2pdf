@@ -1,0 +1,21 @@
+{
+  "extName": {
+    "message": "Chat2PDF – AIチャットをPDF・Word・Markdownに",
+    "description": "Extension name in the store and the browser."
+  },
+  "extShortName": {
+    "message": "Chat2PDF"
+  },
+  "extDescription": {
+    "message": "AIとのチャットを、組版されたPDF・Word・ウェブページ・Markdownに。すべて端末内で、プライベートに変換します。",
+    "description": "At most 132 characters (Chrome Web Store)."
+  },
+  "actionTitle": {
+    "message": "このチャットをエクスポート",
+    "description": "Tooltip of the toolbar button."
+  },
+  "exportCommand": {
+    "message": "前回の設定でこのチャットをエクスポート",
+    "description": "Keyboard shortcut description."
+  }
+}

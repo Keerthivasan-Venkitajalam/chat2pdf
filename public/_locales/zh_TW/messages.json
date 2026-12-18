@@ -1,0 +1,21 @@
+{
+  "extName": {
+    "message": "Chat2PDF – 將 AI 對話匯出為 PDF、Word 和 Markdown",
+    "description": "Extension name in the store and the browser."
+  },
+  "extShortName": {
+    "message": "Chat2PDF"
+  },
+  "extDescription": {
+    "message": "在你的裝置上私密地把 AI 對話轉換為排版精美的 PDF、Word、網頁和 Markdown 文件。",
+    "description": "At most 132 characters (Chrome Web Store)."
+  },
+  "actionTitle": {
+    "message": "匯出此對話",
+    "description": "Tooltip of the toolbar button."
+  },
+  "exportCommand": {
+    "message": "使用上次的設定匯出此對話",
+    "description": "Keyboard shortcut description."
+  }
+}

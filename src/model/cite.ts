@@ -23,6 +23,7 @@ export const MAKERS: Record<Source, string> = {
   perplexity: 'Perplexity AI',
   grok: 'xAI',
   deepseek: 'DeepSeek',
+  notebook: 'Google',
 };
 
 export interface CiteInput {

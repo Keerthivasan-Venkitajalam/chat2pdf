@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { adapterFor } from '../src/adapters';
 import { parseClaude } from '../src/adapters/claude/parse';
 import { parseGeminiDom } from '../src/adapters/gemini/capture';
+import { parseNotebookDom } from '../src/adapters/notebook/capture';
 import { parsePerplexity } from '../src/adapters/perplexity/capture';
 import { renderPdf } from '../src/engine/pdf';
 import { filterConversation } from '../src/model/filter';
@@ -95,6 +96,41 @@ describe('Gemini adapter (DOM)', () => {
     expect(conv.messages[1].blocks[0]).toMatchObject({ type: 'reasoning' });
     expect(Object.values(conv.assets).map((a) => a.pointer)).toEqual(['https://lh3.googleusercontent.com/generated-chart.png']);
   });
+});
+
+describe('Gemini Notebook adapter (DOM)', () => {
+  const html = readFileSync(join(ROOT, 'tests', 'fixtures', 'notebook-page.html'), 'utf8');
+  const { document } = parseHTML(html);
+  const conv = parseNotebookDom(document as unknown as Document, 'https://notebook.google.com/notebook/0a1b2c3d-1111-2222-3333-444455556666');
+
+  it('reads the summary, sources and chat, with citations as footnotes', () => {
+    expect(conv).toMatchObject({ source: 'notebook', id: '0a1b2c3d-1111-2222-3333-444455556666', title: 'Rainwater Harvesting Study' });
+    expect(conv.messages.map((m) => m.role)).toEqual(['assistant', 'user', 'assistant', 'user', 'assistant']);
+    expect(types(conv.messages[0].blocks)).toEqual(['document', 'markdown']);
+    expect((conv.messages[0].blocks[1] as { text: string }).text).toContain('- Village tank survey notes.txt');
+    const md = (conv.messages[2].blocks[0] as { text: string }).text;
+    expect(md).toContain('lose more to evaporation[^a1-1].');
+    expect(md).toContain('| Method | Litres per rupee |');
+    expect(md).toContain('| **Village tank** | 7.4[^a1-1] |');
+    expect(md).toContain('[^a1-2]: Monsoon rainfall data 2020-2025.pdf');
+    expect(md).not.toMatch(/more_horiz|Thoughts|expand_more/);
+    const steps = (conv.messages[4].blocks[0] as { text: string }).text;
+    expect(steps).toMatch(/^## Building a tank/);
+    expect(steps).toContain('1.  Survey the catchment.[^a3-1]');
+    expect(steps).toContain('`bentonite`');
+  });
+
+  it('is found by its address, old and new', () => {
+    expect(adapterFor('https://notebook.google.com/notebook/0a1b2c3d-1111')?.source).toBe('notebook');
+    expect(adapterFor('https://notebooklm.google.com/notebook/0a1b2c3d-1111')?.source).toBe('notebook');
+  });
+
+  it('typesets as a PDF with footnotes', async () => {
+    const { pdf, fallbacks } = await renderPdf(filterConversation(conv, DEFAULT_OPTIONS), DEFAULT_OPTIONS, await nodeCompiler());
+    mkdirSync(OUT, { recursive: true });
+    writeFileSync(join(OUT, 'sample-notebook.pdf'), pdf);
+    expect(fallbacks).toEqual({ math: 0, images: 0, messages: 0 });
+  }, 120_000);
 });
 
 describe('Perplexity adapter', () => {

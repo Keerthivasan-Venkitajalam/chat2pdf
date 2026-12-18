@@ -15,6 +15,7 @@ export const OPTIONAL_SITES: Partial<Record<Source, { pages: string[]; assets: s
   perplexity: { pages: ['https://www.perplexity.ai/*', 'https://perplexity.ai/*'], assets: [] },
   grok: { pages: ['https://grok.com/*'], assets: ['https://assets.grok.com/*'] },
   deepseek: { pages: ['https://chat.deepseek.com/*'], assets: [] },
+  notebook: { pages: ['https://notebook.google.com/*', 'https://notebooklm.google.com/*'], assets: [] },
 };
 
 export const OPTIONAL_MATCHES = Object.values(OPTIONAL_SITES).flatMap((s) => s!.pages);

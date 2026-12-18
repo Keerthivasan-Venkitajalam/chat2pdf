@@ -1,0 +1,21 @@
+{
+  "extName": {
+    "message": "Chat2PDF – AI 대화를 PDF, Word, Markdown으로",
+    "description": "Extension name in the store and the browser."
+  },
+  "extShortName": {
+    "message": "Chat2PDF"
+  },
+  "extDescription": {
+    "message": "AI 대화를 잘 조판된 PDF, Word, 웹페이지, Markdown 문서로 바꿉니다. 모든 처리는 기기에서 비공개로 이루어집니다.",
+    "description": "At most 132 characters (Chrome Web Store)."
+  },
+  "actionTitle": {
+    "message": "이 대화 내보내기",
+    "description": "Tooltip of the toolbar button."
+  },
+  "exportCommand": {
+    "message": "마지막 설정으로 이 대화 내보내기",
+    "description": "Keyboard shortcut description."
+  }
+}
