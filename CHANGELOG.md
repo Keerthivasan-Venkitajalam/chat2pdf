@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-19
+
+### Added
+- **Seven more languages** for the popup and the store listing: Hindi, Tamil, Arabic (right to left), Indonesian, Turkish, Russian and Italian, sixteen in all.
+- **Progress and error messages in your language**: reading, downloading images, typesetting, "Saved …" with its notes, the warnings about chats that may be cut off, and the common errors (not signed in, rate-limited, refused), in the page and in the popup.
+- **Gemini Notebook citations quote their passage**: each footnote now gives the source's name and the words it was cited for, read from the citation's popover while exporting (up to 150 citations).
+
+### Fixed
+- The popup's two-option switches grow to fit longer labels in other languages instead of clipping them.
+
 ## [0.10.0] - 2026-12-18
 
 ### Added
@@ -126,7 +136,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
 
-[Unreleased]: ../../compare/v0.10.0...HEAD
+[Unreleased]: ../../compare/v0.11.0...HEAD
+[0.11.0]: ../../compare/v0.10.0...v0.11.0
 [0.10.0]: ../../compare/v0.9.0...v0.10.0
 [0.9.0]: ../../compare/v0.8.0...v0.9.0
 [0.8.0]: ../../compare/v0.7.0...v0.8.0

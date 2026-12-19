@@ -1,0 +1,21 @@
+{
+  "extName": {
+    "message": "Chat2PDF – obrolan AI ke PDF, Word & Markdown",
+    "description": "Extension name in the store and the browser."
+  },
+  "extShortName": {
+    "message": "Chat2PDF"
+  },
+  "extDescription": {
+    "message": "Ubah percakapan AI Anda menjadi dokumen PDF, Word, halaman web, dan Markdown yang tertata rapi, secara privat di perangkat Anda.",
+    "description": "At most 132 characters (Chrome Web Store)."
+  },
+  "actionTitle": {
+    "message": "Ekspor obrolan ini",
+    "description": "Tooltip of the toolbar button."
+  },
+  "exportCommand": {
+    "message": "Ekspor obrolan ini dengan pengaturan terakhir",
+    "description": "Keyboard shortcut description."
+  }
+}

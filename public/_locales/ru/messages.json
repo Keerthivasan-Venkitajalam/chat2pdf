@@ -1,0 +1,21 @@
+{
+  "extName": {
+    "message": "Chat2PDF – чаты с ИИ в PDF, Word и Markdown",
+    "description": "Extension name in the store and the browser."
+  },
+  "extShortName": {
+    "message": "Chat2PDF"
+  },
+  "extDescription": {
+    "message": "Превращайте беседы с ИИ в свёрстанные документы PDF, Word, веб-страницы и Markdown — приватно, на вашем устройстве.",
+    "description": "At most 132 characters (Chrome Web Store)."
+  },
+  "actionTitle": {
+    "message": "Экспортировать этот чат",
+    "description": "Tooltip of the toolbar button."
+  },
+  "exportCommand": {
+    "message": "Экспортировать этот чат с последними настройками",
+    "description": "Keyboard shortcut description."
+  }
+}

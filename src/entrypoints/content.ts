@@ -4,6 +4,7 @@ import { runBatch } from '@/batch';
 import { CONSENT_NEEDED, hasConsent } from '@/consent';
 import type { Skipped } from '@/export/batch';
 import { contextPack } from '@/export/handoff';
+import { pickLocale, setLocale, tm } from '@/i18n';
 import type { CiteInput } from '@/model/cite';
 import { filterConversation, messagePreview } from '@/model/filter';
 import { DEFAULT_OPTIONS, SOURCES, type ChatSummary, type Conversation, type ExportOptions } from '@/model/types';
@@ -23,6 +24,7 @@ export default defineContentScript({
     const w = window as unknown as { __chat2pdf?: boolean };
     if (w.__chat2pdf) return;
     w.__chat2pdf = true;
+    setLocale(pickLocale(navigator.languages ?? [navigator.language]));
 
     browser.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
       const msg = raw as RuntimeMessage;
@@ -158,7 +160,9 @@ function startJob(run: (jobId: string, report: Report) => Promise<string>, batch
   batchRunning = batch;
   stopRequested = false;
   const toast = Toast.show(batch ? () => (stopRequested = true) : undefined);
-  const report = (message: string, fraction?: number, state: 'running' | 'done' | 'error' = 'running') => {
+  const report = (english: string, fraction?: number, state: 'running' | 'done' | 'error' = 'running') => {
+    // Shown in the browser's language, in the page and in the popup alike.
+    const message = tm(english);
     toast.update(message, fraction, state);
     if (E2E) window.postMessage({ type: 'c2p:e2e-progress', message, state }, '*');
     browser.runtime.sendMessage({ type: 'c2p:progress', jobId, message, fraction, state } satisfies RuntimeMessage).catch(() => {});

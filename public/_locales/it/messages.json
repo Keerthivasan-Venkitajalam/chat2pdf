@@ -1,0 +1,21 @@
+{
+  "extName": {
+    "message": "Chat2PDF – chat IA in PDF, Word e Markdown",
+    "description": "Extension name in the store and the browser."
+  },
+  "extShortName": {
+    "message": "Chat2PDF"
+  },
+  "extDescription": {
+    "message": "Trasforma le tue conversazioni con l'IA in documenti PDF, Word, pagine web e Markdown impaginati, in privato sul tuo dispositivo.",
+    "description": "At most 132 characters (Chrome Web Store)."
+  },
+  "actionTitle": {
+    "message": "Esporta questa chat",
+    "description": "Tooltip of the toolbar button."
+  },
+  "exportCommand": {
+    "message": "Esporta questa chat con le ultime impostazioni",
+    "description": "Keyboard shortcut description."
+  }
+}

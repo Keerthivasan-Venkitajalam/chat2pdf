@@ -1,0 +1,21 @@
+{
+  "extName": {
+    "message": "Chat2PDF – محادثات الذكاء الاصطناعي إلى PDF وWord وMarkdown",
+    "description": "Extension name in the store and the browser."
+  },
+  "extShortName": {
+    "message": "Chat2PDF"
+  },
+  "extDescription": {
+    "message": "حوّل محادثاتك مع الذكاء الاصطناعي إلى مستندات PDF وWord وصفحات ويب وMarkdown منضّدة، بخصوصية على جهازك.",
+    "description": "At most 132 characters (Chrome Web Store)."
+  },
+  "actionTitle": {
+    "message": "تصدير هذه المحادثة",
+    "description": "Tooltip of the toolbar button."
+  },
+  "exportCommand": {
+    "message": "تصدير هذه المحادثة بآخر إعداداتك",
+    "description": "Keyboard shortcut description."
+  }
+}

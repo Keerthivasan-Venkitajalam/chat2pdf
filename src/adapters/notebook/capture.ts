@@ -24,12 +24,55 @@ export function notebookId(path: string): string | null {
 }
 
 /** "3: Notes.txt" → [3, "Notes.txt"], from a citation marker's label. */
-function citationOf(button: Element): { n: string; source: string } | undefined {
+function citationOf(button: Element): { n: string; source: string; quote?: string } | undefined {
   const label = button.querySelector('[aria-label]')?.getAttribute('aria-label') ?? button.getAttribute('aria-label') ?? '';
+  const quote = button.getAttribute(QUOTE) || undefined;
   const m = /^\s*(\d+)\s*:\s*(.+)$/.exec(label);
-  if (m) return { n: m[1], source: m[2].trim() };
+  if (m) return { n: m[1], source: m[2].trim(), quote };
   const n = button.textContent?.trim() ?? '';
-  return /^\d+$/.test(n) ? { n, source: '' } : undefined;
+  return /^\d+$/.test(n) ? { n, source: '', quote } : undefined;
+}
+
+/** Where capture leaves the passage a citation quotes, read from its popover. */
+const QUOTE = 'data-c2p-quote';
+
+/** A quoted passage shortened for a footnote: whole words, about 240 characters. */
+export function shortQuote(text: string): string {
+  const one = text.replace(/\s+/g, ' ').trim();
+  if (one.length <= 240) return one;
+  const cut = one.slice(0, 240);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 180))}…`;
+}
+
+/**
+ * Opens each citation's popover in the page for a moment to read the passage it quotes, and
+ * leaves it on the marker for the export. At most `limit` citations, one per number in an answer.
+ */
+export async function readQuotes(limit = 150, onProgress?: (m: string) => void): Promise<number> {
+  let read = 0;
+  for (const answer of document.querySelectorAll(SEL.answer)) {
+    const seen = new Set<string>();
+    for (const b of answer.querySelectorAll<HTMLElement>(SEL.citation)) {
+      const c = citationOf(b);
+      if (!c || seen.has(c.n) || read >= limit) continue;
+      seen.add(c.n);
+      b.click();
+      let panel: Element | null = null;
+      for (let k = 0; k < 10 && !panel; k++) {
+        await new Promise((r) => setTimeout(r, 60));
+        panel = document.querySelector('.citation-tooltip-panel');
+      }
+      const text = (panel as HTMLElement | null)?.innerText ?? panel?.textContent ?? '';
+      // The popover starts with the source's name; the rest is the passage.
+      const quote = c.source && text.trim().startsWith(c.source) ? text.trim().slice(c.source.length) : text;
+      if (quote.trim()) b.setAttribute(QUOTE, shortQuote(quote));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (document.querySelector('.citation-tooltip-panel')) b.click();
+      read++;
+      if (read % 10 === 0) onProgress?.(`Reading citations (${read})…`);
+    }
+  }
+  return read;
 }
 
 /**
@@ -50,7 +93,7 @@ export function answerMarkdown(el: Element, prefix: string): string {
     div.replaceWith(h);
   }
   // Citations: a placeholder Turndown leaves alone, turned into footnote references afterwards.
-  const notes = new Map<string, string>();
+  const notes = new Map<string, { source: string; quote?: string }>();
   for (const b of clone.querySelectorAll(SEL.citation)) {
     const c = citationOf(b);
     const holder = b.parentElement?.tagName === 'SPAN' && b.parentElement.childElementCount === 1 ? b.parentElement : b;
@@ -58,7 +101,7 @@ export function answerMarkdown(el: Element, prefix: string): string {
       holder.remove();
       continue;
     }
-    if (!notes.has(c.n)) notes.set(c.n, c.source);
+    if (!notes.has(c.n)) notes.set(c.n, { source: c.source, quote: c.quote });
     holder.replaceWith(doc.createTextNode(`C2PFN${c.n}C2PFN`));
   }
   let md = htmlToMarkdown(clone)
@@ -66,7 +109,9 @@ export function answerMarkdown(el: Element, prefix: string): string {
     // Several citations in a row: one space-free run of references.
     .replace(/\](\s+)\[\^/g, '][^');
   if (notes.size) {
-    const defs = [...notes].sort((a, b) => Number(a[0]) - Number(b[0])).map(([n, source]) => `[^${prefix}-${n}]: ${source || `Source ${n}`}`);
+    const defs = [...notes]
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([n, { source, quote }]) => `[^${prefix}-${n}]: ${source || `Source ${n}`}${quote ? `: “${quote}”` : ''}`);
     md += `\n\n${defs.join('\n')}`;
   }
   return md.trim();
@@ -135,6 +180,12 @@ export const notebook: SiteAdapter = {
     // The notebook loads after the page: wait for its title or chat.
     for (let i = 0; i < 20 && !document.querySelector(`${SEL.message}, ${SEL.summary}`); i++) await new Promise((r) => setTimeout(r, 300));
     const settled = await loadFullChat((m) => onProgress(m, 0.05));
+    // The passage behind each citation, for its footnote. A popover that will not open costs nothing.
+    try {
+      await readQuotes(150, (m) => onProgress(m, 0.1));
+    } catch {
+      // Footnotes then name the source only.
+    }
     const conv = parseNotebookDom(document, url.href);
     if (!conv.messages.length) throw new CaptureError('Nothing to export yet: this notebook has no summary or chat on the page.');
     if (!settled)

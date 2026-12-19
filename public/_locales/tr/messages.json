@@ -1,0 +1,21 @@
+{
+  "extName": {
+    "message": "Chat2PDF – yapay zekâ sohbetlerini PDF, Word ve Markdown'a",
+    "description": "Extension name in the store and the browser."
+  },
+  "extShortName": {
+    "message": "Chat2PDF"
+  },
+  "extDescription": {
+    "message": "Yapay zekâ sohbetlerinizi dizilmiş PDF, Word, web sayfası ve Markdown belgelerine dönüştürün; gizlice, kendi cihazınızda.",
+    "description": "At most 132 characters (Chrome Web Store)."
+  },
+  "actionTitle": {
+    "message": "Bu sohbeti dışa aktar",
+    "description": "Tooltip of the toolbar button."
+  },
+  "exportCommand": {
+    "message": "Bu sohbeti son ayarlarınla dışa aktar",
+    "description": "Keyboard shortcut description."
+  }
+}

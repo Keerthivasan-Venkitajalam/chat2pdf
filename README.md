@@ -6,7 +6,7 @@
 
 ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats, and Gemini Notebook (NotebookLM) notebooks, to PDF, Word, web pages and Markdown. Free, open source, and everything happens on your device.
 
-[![version](https://img.shields.io/badge/version-0.10.0-blue?style=for-the-badge)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.11.0-blue?style=for-the-badge)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Typst](https://img.shields.io/badge/Typst-WASM-239DAD?style=for-the-badge)](https://typst.app)
@@ -61,8 +61,8 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 - **Reading comfort** for dyslexia, ADHD, low vision and visual stress, based on published guidance.
 - **Your whole history.** Search and export everything in the data export that ChatGPT or Claude emails you.
 - **Notes-ready Markdown** with front matter and tags, for Obsidian and other note apps. Several chats in Markdown come as an **Obsidian vault**: a note per chat, images in attachments, a home note linking them all.
-- **Gemini Notebook (NotebookLM)**, which has no PDF download of its own: the summary, the sources and the chat, with every citation as a footnote naming its source.
-- **In your language.** The popup speaks English, Spanish, German, French, Brazilian Portuguese, Japanese, Korean and Chinese (simplified and traditional), following your browser.
+- **Gemini Notebook (NotebookLM)**, which has no PDF download of its own: the summary, the sources and the chat, with every citation as a footnote naming its source and quoting the passage.
+- **In your language.** The popup and its progress messages speak sixteen languages, following your browser: English, Spanish, German, French, Italian, Brazilian Portuguese, Russian, Turkish, Arabic, Hindi, Tamil, Indonesian, Japanese, Korean and Chinese (simplified and traditional).
 - **Asks only for what you use.** Installing asks for ChatGPT and Claude; Gemini, Perplexity, Grok and DeepSeek are asked for the first time you export from them.
 - **Two looks.** Classic, or Studio: the clean, neutral design of [Rune](https://github.com/anomalyco/rune), the UI toolkit from the makers of OpenCode, with its syntax colours and monospace labels, in PDF, Word and web pages.
 - **Spring motion** in the popup and in exported web pages, using Rune's own spring presets: things move with momentum and reverse smoothly when interrupted, and stay still when your system asks for reduced motion.

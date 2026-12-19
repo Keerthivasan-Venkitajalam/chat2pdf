@@ -241,7 +241,9 @@ h1 {
 }
 .segmented.mini {
   --n: 2;
-  width: 128px;
+  /* At least 128px; wider when a language's labels need it (both halves stay equal). */
+  width: max-content;
+  min-width: 128px;
   margin: 0;
   font-size: 12px;
   border-radius: 8px;
@@ -250,7 +252,8 @@ h1 {
   border-radius: 6px;
 }
 .segmented.mini span {
-  padding: 3px 0;
+  padding: 3px 8px;
+  white-space: nowrap;
 }
 
 /* ---------- grouped list ---------- */

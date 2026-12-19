@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
-import { DICTIONARIES, locale, pickLocale, setLocale, t, translatePage } from '../src/i18n';
+import { DICTIONARIES, locale, pickLocale, setLocale, t, tm, translatePage } from '../src/i18n';
+import { MESSAGES } from '../src/i18n/messages';
 import { PROFILES } from '../src/model/reading';
 import { ROOT } from './helpers';
 
@@ -39,6 +40,7 @@ function popupStrings(): string[] {
   for (const p of Object.values(PROFILES)) out.add(p.description);
   out.add('Your own settings.');
   for (const f of ['PDF', 'Word', 'Web Page', 'Markdown', 'JSON', 'Text']) out.add(f);
+  for (const m of MESSAGES) out.add(m);
   return [...out].sort();
 }
 
@@ -66,8 +68,9 @@ describe('translations', () => {
     expect(pickLocale(['pt-PT'])).toBe('pt-BR');
     expect(pickLocale(['zh-HK'])).toBe('zh-TW');
     expect(pickLocale(['zh'])).toBe('zh-CN');
-    expect(pickLocale(['ta-IN', 'de-DE'])).toBe('de');
-    expect(pickLocale(['ta-IN'])).toBeUndefined();
+    expect(pickLocale(['sw-KE', 'de-DE'])).toBe('de');
+    expect(pickLocale(['ta-IN'])).toBe('ta');
+    expect(pickLocale(['sw'])).toBeUndefined();
   });
 
   it('fill in placeholders', () => {
@@ -91,5 +94,21 @@ describe('translations', () => {
     expect(document.querySelector('span')?.textContent).toBe('Untranslated words');
     setLocale(undefined);
     expect(locale()).toBe('en');
+  });
+
+  it('translate messages from the engine, with their numbers, names and notes', () => {
+    setLocale('es');
+    expect(tm('Reading conversation…')).toBe('Leyendo la conversación…');
+    expect(tm('Downloading images (3/12)…')).toBe('Descargando imágenes (3/12)…');
+    expect(tm('Chat 2 of 5: Writing Markdown…')).toBe('Chat 2 de 5: Escribiendo Markdown…');
+    expect(tm('Saved Plan (2).pdf (2 passwords or keys hidden; 1 image could not be loaded)')).toBe(
+      'Guardado: Plan (2).pdf (2 contraseñas o claves ocultas; No se pudo cargar 1 imagen)',
+    );
+    expect(tm('Claude refused the request. Are you signed in to claude.ai in this tab?')).toBe(
+      'Claude rechazó la solicitud. ¿Has iniciado sesión en claude.ai en esta pestaña?',
+    );
+    expect(tm('Something nobody translated')).toBe('Something nobody translated');
+    setLocale(undefined);
+    expect(tm('Reading conversation…')).toBe('Reading conversation…');
   });
 });

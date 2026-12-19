@@ -17,6 +17,11 @@ The two largest exporters (about 200,000 users each on the Chrome Web Store) lim
 - A one-time, dismissible rating note after a few exports.
 - Tags in Markdown front matter for Obsidian.
 
+## Done in 0.11.0
+
+- Translations, second wave: progress and error messages, and Hindi, Tamil, Arabic, Indonesian, Turkish, Russian and Italian.
+- Gemini Notebook citations quote the passage they point to.
+
 ## Done in 0.10.0
 
 - Gemini Notebook (formerly NotebookLM): summary, sources and chat, with citations as footnotes.
@@ -37,8 +42,8 @@ The two largest exporters (about 200,000 users each on the Chrome Web Store) lim
 
 | # | What | Who it is for | Size |
 |---|---|---|---|
-| 1 | **Gemini Notebook, part two**: Studio notes and text reports, and the quoted passage behind each citation. | Students, researchers | M |
-| 6 | **Translations, second wave**: progress messages and the exported documents' labels, and more languages (Hindi, Tamil, Arabic, Indonesian, Turkish, Russian, Italian). | Growth outside English | M |
+| 1 | **Gemini Notebook, part three**: Studio notes and text reports. | Students, researchers | M |
+| 6 | **Translations, third wave**: the exported documents' own labels (cover, "You", contents), and the data-export page. | Growth outside English | M |
 | 8 | **ChatGPT Projects and Claude Projects** chats, and the newest Claude Code sessions. | Teams | M |
 | 9 | **Themes**: Academic, Editorial and Terminal looks for the PDF. | Writers, teachers | M |
 | 10 | **Firefox for Android** support and a phone-friendly page size. | Mobile | M |

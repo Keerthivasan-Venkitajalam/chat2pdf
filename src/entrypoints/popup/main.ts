@@ -3,7 +3,7 @@ import { siteIcon, svgDataUrl } from '@/brand';
 import { giveConsent, hasConsent } from '@/consent';
 import type { RuntimeMessage } from '@/messaging';
 import { FONTS, normaliseReading, PROFILES, TINTS, wordAnchorRuns, type Profile, type ReadingOptions } from '@/model/reading';
-import { locale, pickLocale, setLocale, t, translatePage } from '@/i18n';
+import { locale, pickLocale, RTL, setLocale, t, tm, translatePage } from '@/i18n';
 import { CITE_STYLES, type CiteInput, citation } from '@/model/cite';
 import { FORMATS, storedOptions } from '@/model/stored-options';
 import { type ChatSummary, SOURCES, type ExportOptions, type Format } from '@/model/types';
@@ -15,6 +15,7 @@ installSpringEasings();
 const forced = new URLSearchParams(location.search).get('lang');
 setLocale(pickLocale(forced ? [forced] : (navigator.languages ?? [navigator.language])));
 document.documentElement.lang = locale();
+if (RTL.has(locale())) document.documentElement.dir = 'rtl';
 translatePage(document.body);
 
 const form = document.querySelector<HTMLFormElement>('#form')!;
@@ -553,7 +554,7 @@ form.addEventListener('submit', async (e) => {
 browser.runtime.onMessage.addListener((raw) => {
   const msg = raw as RuntimeMessage;
   if (msg.type === 'c2p:progress' && msg.jobId === jobId) {
-    showStatus(msg.message, msg.fraction, msg.state);
+    showStatus(tm(msg.message), msg.fraction, msg.state);
     if (msg.state === 'done') countSuccess().catch(() => {});
   }
   return false;

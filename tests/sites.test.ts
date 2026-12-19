@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { adapterFor } from '../src/adapters';
 import { parseClaude } from '../src/adapters/claude/parse';
 import { parseGeminiDom } from '../src/adapters/gemini/capture';
-import { notebookId, parseNotebookDom } from '../src/adapters/notebook/capture';
+import { notebookId, parseNotebookDom, shortQuote } from '../src/adapters/notebook/capture';
 import { parsePerplexity } from '../src/adapters/perplexity/capture';
 import { renderPdf } from '../src/engine/pdf';
 import { filterConversation } from '../src/model/filter';
@@ -112,12 +112,22 @@ describe('Gemini Notebook adapter (DOM)', () => {
     expect(md).toContain('lose more to evaporation[^a1-1].');
     expect(md).toContain('| Method | Litres per rupee |');
     expect(md).toContain('| **Village tank** | 7.4[^a1-1] |');
-    expect(md).toContain('[^a1-2]: Monsoon rainfall data 2020-2025.pdf');
+    expect(md).toContain(
+      '[^a1-2]: Monsoon rainfall data 2020-2025.pdf: “Rooftop systems stored 3.1 litres for every rupee spent, against 7.4 for village tanks.”',
+    );
+    expect(md).toContain('[^a1-1]: Village tank survey notes.txt\n');
     expect(md).not.toMatch(/more_horiz|Thoughts|expand_more/);
     const steps = (conv.messages[4].blocks[0] as { text: string }).text;
     expect(steps).toMatch(/^## Building a tank/);
     expect(steps).toContain('1.  Survey the catchment.[^a3-1]');
     expect(steps).toContain('`bentonite`');
+  });
+
+  it('shortens quoted passages to whole words', () => {
+    expect(shortQuote('  short   passage ')).toBe('short passage');
+    const long = shortQuote('word '.repeat(80));
+    expect(long.length).toBeLessThanOrEqual(241);
+    expect(long.endsWith('word…')).toBe(true);
   });
 
   it('reads notebook ids from addresses', () => {
