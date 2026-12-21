@@ -113,7 +113,8 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
 #let math-block(eq) = block(width: 100%, above: 0.85em, below: 0.85em, breakable: false, eq)
 
 #let img-block(img, w, h, caption: none, fill: none, small: false) = layout(size => {
-  let max-h = 430pt
+  // Drawn diagrams (they have a fill) may use most of a page, so their labels stay readable.
+  let max-h = if fill == none { 430pt } else { 620pt }
   let width = if w == none { size.width } else {
     let limit = if h == none or h == 0 { size.width } else { calc.min(size.width, max-h * w / h) }
     calc.min(w * 0.75pt, limit)
@@ -165,6 +166,7 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
   }))
 })
 
+#let md-lead(body) = context block(sticky: true, width: 100%, above: par.spacing, below: par.spacing, body)
 #let md-heading(level, body) = heading(level: level, outlined: false, bookmarked: level <= 3, body)
 
 #let md-quote(body) = block(width: 100%, breakable: true, above: 0.9em, below: 0.9em,
@@ -304,8 +306,11 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
     if it.level == 1 { it.supplement } else {
       // Levels are renumbered to nest under the message (see nestHeadings), so an answer's top heading is level 2.
       let size = (1.27em, 1.12em, 1.03em, 1em, 1em).at(calc.min(it.level - 2, 4))
-      block(sticky: true, above: 1.3em, below: 0.65em,
-        text(font: display, size: size, weight: 700, tracking: display-tracking(0em), it.body))
+      // A wrapped heading keeps its lines together, and stays clearly apart from the text below.
+      block(sticky: true, above: calc.max(1.3, rd.par-spacing.em + 0.35) * 1em, below: calc.max(0.65, rd.par-spacing.em * 0.8) * 1em, {
+        set par(leading: 0.55em)
+        text(font: display, size: size, weight: 700, tracking: display-tracking(0em), it.body)
+      })
     }
   }
 

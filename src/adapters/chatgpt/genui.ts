@@ -7,6 +7,7 @@
 // not parse is left as it was.
 
 import type { SourceLink } from '../../model/types';
+import { attempt, expandTemplate, newTemplateState, type TemplateState } from './template';
 
 /** Resolves a citation reference such as "turn319540search0" to a page. */
 export type RefResolver = (ref: string) => SourceLink | undefined;
@@ -119,8 +120,8 @@ function htmlElementEnd(text: string, at: number, name: string): number {
  */
 export function genUiToMarkdown(text: string, resolve: RefResolver = () => undefined, sources: SourceLink[] = [], extra: Partial<Ctx> = {}): string {
   if (!hasGenUi(text)) return text;
-  const ctx: Ctx = { resolve, sources, ...extra };
-  return mapOutsideCode(text, (prose) => convert(prose, ctx));
+  const ctx: Ctx = { resolve, sources, template: newTemplateState(), ...extra };
+  return separateTables(mapOutsideCode(text, (prose) => convert(prose, ctx)));
 }
 
 /** A web image ChatGPT found for an <AsyncImage> tag. */
@@ -136,7 +137,25 @@ export interface WebImage {
   width?: number;
 }
 
+/** Expands the template, with <CodeBlock> bodies set aside so their braces stay code. */
+function expand(src: string, state: TemplateState): string {
+  const bodies: string[] = [];
+  const masked = src.replace(
+    /(<CodeBlock\b[^>]*[^/]>)([\s\S]*?)(?=<\/CodeBlock>)/g,
+    (_m, open: string, body: string) => `${open}\u0001${bodies.push(body) - 1}\u0001`,
+  );
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the placeholders inserted just above.
+  return expandTemplate(masked, state).replace(/\u0001(\d+)\u0001/g, (_m, i) => bodies[Number(i)]);
+}
+
+/** A line straight after a table would be read as one more row of it. */
+function separateTables(md: string): string {
+  return md.replace(/^([ \t]*\|.*\|[ \t]*)\n(?=[ \t]*[^|\s])/gm, '$1\n\n');
+}
+
 interface Ctx {
+  /** Values the answer's template declares. */
+  template?: TemplateState;
   resolve: RefResolver;
   sources: SourceLink[];
   /** What ChatGPT resolved a tag to, by the id stampComponents put on it. */
@@ -252,8 +271,9 @@ function mapOutsideCode(md: string, fn: (s: string) => string): string {
 function convert(prose: string, ctx: Ctx): string {
   // Hide inline code spans so a tag written inside `...` stays literal.
   const codes: string[] = [];
-  const masked = prose.replace(/(`+)[^`][\s\S]*?\1/g, (m) => `\u0000${codes.push(m) - 1}\u0000`);
-  const root = parse(masked);
+  const hide = (m: string) => `\u0000${codes.push(m) - 1}\u0000`;
+  const masked = prose.replace(/(`+)[^`][\s\S]*?\1/g, hide);
+  const root = parse(ctx.template ? expand(masked, ctx.template) : masked);
   let out = renderFlow(root.children, ctx, true);
   // Citations bring their own leading space; drop the one before them and any left at line ends.
   out = out
@@ -314,8 +334,9 @@ function parseAttrs(raw: string): Attrs {
       try {
         attrs[key] = JSON.parse(inner);
       } catch {
-        // Template expressions ({item.title}) and JS literals: keep the raw text.
-        attrs[key] = { expr: inner };
+        // JavaScript literals ({data:[{month:"Jul"}]}) are read too; other expressions keep their text.
+        const read = attempt(inner, {});
+        attrs[key] = read.ok ? read.value : { expr: inner };
       }
     } else attrs[key] = value;
   }
@@ -542,10 +563,31 @@ function renderBlock(el: El, ctx: Ctx): string {
     }
     case 'radio-group':
     case 'segmented-control': {
-      const options = Array.isArray(a.options) ? a.options.map((o) => (typeof o === 'string' ? o : str((o as any)?.label))) : [];
+      const options = (Array.isArray(a.options) ? a.options : []).map((o: any) =>
+        typeof o === 'string' ? { label: o, value: o } : { label: str(o?.label) || str(o?.value), value: str(o?.value) },
+      );
       const label = str(a.label);
-      const list = options.filter(Boolean).join(' / ');
-      return [label && `**${label}**`, list].filter(Boolean).join(' ');
+      const chosen = str(a.value);
+      let list: string;
+      if (el.name === 'segmented-control')
+        list = options
+          .map((o) => o.label)
+          .filter(Boolean)
+          .join(' / ');
+      else if (options.length) {
+        list = options
+          .filter((o) => o.label)
+          .map((o) => `- [${o.value === chosen && chosen ? 'x' : ' '}] ${o.label}`)
+          .join('\n');
+      } else {
+        list = el.children
+          .filter((c): c is El => c.kind === 'el')
+          .map((c) => renderBlock({ ...c, attrs: chosen && str(c.attrs.value) === chosen ? { ...c.attrs, checked: true } : c.attrs }, ctx))
+          .filter(Boolean)
+          .join('\n');
+        if (!list) list = renderFlow(el.children, ctx);
+      }
+      return [label && `**${label}**`, list].filter(Boolean).join(el.name === 'segmented-control' ? ' ' : '\n\n');
     }
     case 'slider': {
       const label = str(a.label);
@@ -624,7 +666,7 @@ function chart(spec: unknown): string {
     : Object.keys(data[0]).filter((k) => k !== xKey);
   const label = (k: string) => {
     const found = Array.isArray(s.series) ? s.series.find((x: any) => x?.key === k || x?.dataKey === k) : undefined;
-    return String(found?.label ?? found?.name ?? k);
+    return String(found?.label ?? found?.name ?? k.charAt(0).toUpperCase() + k.slice(1));
   };
   const esc = (v: unknown) => String(v ?? '').replace(/\|/g, '\\|');
   const head = [xKey, ...series].map(label);

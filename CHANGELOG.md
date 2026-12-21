@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-21
+
+### Fixed
+- **ChatGPT's interactive answers export properly.** Answers that build their content with code (loops, stored values, on/off sections) printed that code as text and left out what it would have shown. Palettes, quizzes, choice lists and charts now appear, and quizzes print the right answer and why under each question. Nothing from a chat is ever run; only its values are read.
+- Very wide left-to-right diagrams are drawn top to bottom, and diagrams may use more of the page, so their labels stay readable.
+- A title written in bold stays on the same page as what follows it, and wrapped headings are spaced properly.
+- A line right after a table no longer becomes a row of it, and the facts under the title no longer break mid-date.
+
 ## [0.11.0] - 2026-12-19
 
 ### Added
@@ -136,7 +144,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
 
-[Unreleased]: ../../compare/v0.11.0...HEAD
+[Unreleased]: ../../compare/v0.11.1...HEAD
+[0.11.1]: ../../compare/v0.11.0...v0.11.1
 [0.11.0]: ../../compare/v0.10.0...v0.11.0
 [0.10.0]: ../../compare/v0.9.0...v0.10.0
 [0.9.0]: ../../compare/v0.8.0...v0.9.0

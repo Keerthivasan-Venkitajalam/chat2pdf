@@ -158,6 +158,13 @@ type MermaidApi = {
 
 let mermaidLoad: Promise<MermaidApi> | undefined;
 
+/** The source redrawn top to bottom, for a left-to-right flowchart far wider than a page. */
+export function topToBottom(source: string, size: { width?: number; height?: number }): string | undefined {
+  if (!size.width || !size.height || size.width < 900 || size.width / size.height < 4.5) return undefined;
+  const header = /^(\s*(?:(?:%%[^\n]*|---[\s\S]*?---)\s*)*(?:flowchart|graph)[ \t]+)LR\b/;
+  return header.test(source) ? source.replace(header, '$1TB') : undefined;
+}
+
 /**
  * Draws each Mermaid diagram and records it on the conversation
  * (conv.diagrams: source → SVG asset). Diagrams that fail to parse keep
@@ -222,7 +229,10 @@ export async function drawDiagrams(conv: Conversation, mermaidUrl: string, fontU
     try {
       const { svg } = await mermaid.render(id, source);
       if (!/<svg[\s>]/i.test(svg) || /aria-roledescription="error"/.test(svg)) throw new Error('syntax error');
-      const sized = sizeSvg(flattenForeignObjects(svg));
+      let sized = sizeSvg(flattenForeignObjects(svg));
+      const turned = topToBottom(source, sized);
+      // A long left-to-right chain shrinks to unreadable text on a page; drawn downwards it keeps its size.
+      if (turned) sized = sizeSvg(flattenForeignObjects((await mermaid.render(`${id}t`, turned)).svg));
       const assetId = `diagram-${i}`;
       conv.assets[assetId] = {
         id: assetId,

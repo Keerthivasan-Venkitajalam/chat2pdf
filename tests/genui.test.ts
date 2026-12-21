@@ -54,7 +54,7 @@ describe('ChatGPT layout markup', () => {
     );
     expect(out).toContain('| **Plan** | RAM |\n| --- | --- |\n| EC2 | 16 GB |');
     expect(out).toContain('- One\n- Two');
-    expect(out).toContain('**Load**\n\n| day | req |\n| --- | --- |\n| Mon | 30 |\n| Tue | 60 |');
+    expect(out).toContain('**Load**\n\n| Day | Req |\n| --- | --- |\n| Mon | 30 |\n| Tue | 60 |');
     expect(out).toContain('- [x] Backups');
     expect(out).toContain('**Email**\n\n> Hi team,');
   });

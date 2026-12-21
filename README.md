@@ -6,7 +6,7 @@
 
 ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats, and Gemini Notebook (NotebookLM) notebooks, to PDF, Word, web pages and Markdown. Free, open source, and everything happens on your device.
 
-[![version](https://img.shields.io/badge/version-0.11.0-blue?style=for-the-badge)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.11.1-blue?style=for-the-badge)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Typst](https://img.shields.io/badge/Typst-WASM-239DAD?style=for-the-badge)](https://typst.app)

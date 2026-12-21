@@ -95,6 +95,8 @@ export function emitTypst(
     `Exported ${formatDate(exported)}`,
   ]
     .filter(Boolean)
+    // Lines break between the facts, never inside one ("Exported 21 / Dec 2026").
+    .map((fact) => String(fact).replace(/ /g, '\u00a0'))
     .join('  ·  ');
   const title = conv.title.replace(/\s+/g, ' ').trim();
   const config = `#let cfg = (
@@ -318,8 +320,13 @@ class Emitter {
 
   private mdBlock(n: RootContent, tight: boolean): string {
     switch (n.type) {
-      case 'paragraph':
-        return tight ? `{\n${this.inline(n.children)}\n}` : `{\n${this.inline(n.children)}\nparbreak()\n}`;
+      case 'paragraph': {
+        if (tight) return `{\n${this.inline(n.children)}\n}`;
+        const body = `{\n${this.inline(n.children)}\nparbreak()\n}`;
+        // A short line that opens in bold is a title: it stays with what it introduces.
+        const lead = n.children[0]?.type === 'strong' && JSON.stringify(n.children).length < 600 && !n.children.some((c) => c.type === 'break');
+        return lead ? `md-lead(${body})` : body;
+      }
       case 'heading':
         return `md-heading(${Math.min(n.depth + 1, 6)}, {\n${this.inline(n.children)}\n})`;
       case 'code':
