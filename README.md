@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="store/cover.jpg" alt="Chat2PDF — turn AI chats into documents you can actually read" width="720">
+
 # Chat2PDF
 
 ### Every AI chat, typeset as a real document

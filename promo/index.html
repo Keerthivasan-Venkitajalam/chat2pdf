@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{ --accent:#b06bff; --accent2:#ff79c6; --ink:#f6eeff; --muted:#b9a6d6; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1200px;height:1200px;overflow:hidden}
+  body{font-family:Inter,sans-serif;color:var(--ink);
+    background:radial-gradient(1100px 720px at 84% -10%, rgba(255,121,198,.16), transparent 55%),
+               radial-gradient(1000px 820px at 4% 110%, rgba(176,107,255,.22), transparent 55%),
+               linear-gradient(160deg,#120a1e 0%, #1a0f36 58%, #120a22 100%);
+    padding:88px 96px; display:flex; flex-direction:column}
+  .kick{color:var(--accent2);font-family:'Space Grotesk';font-weight:600;font-size:25px;letter-spacing:.01em}
+  .top{display:flex;justify-content:space-between;align-items:center}
+  .applogo{width:98px;height:98px;border-radius:23px;display:block;box-shadow:0 14px 34px rgba(0,0,0,.42)}
+  h1{font-family:'Space Grotesk';font-weight:700;font-size:128px;line-height:.98;letter-spacing:-.03em;margin-top:16px;
+    background:linear-gradient(92deg,#ffffff,#f0d9ff 55%,#d9a8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{font-size:37px;font-weight:450;color:#ecdffb;margin-top:22px;max-width:950px;line-height:1.32}
+  .sub b{color:#fff;font-weight:600}
+  .logos{margin-top:40px;display:flex;align-items:center;gap:40px;flex-wrap:wrap}
+  .logos img{height:52px;width:auto;display:block}
+  .into{margin-top:20px;font-family:'Space Grotesk';font-weight:500;font-size:26px;color:#c9b6e6}
+  .into b{color:#fff;font-weight:600}
+  .hero{margin-top:40px;border:1.5px solid rgba(255,121,198,.38);border-radius:26px;
+    background:linear-gradient(135deg, rgba(176,107,255,.15), rgba(255,121,198,.07));padding:32px 38px}
+  .hero .k{font-family:'Space Grotesk';font-weight:600;font-size:23px;color:var(--accent2)}
+  .hero .big{font-family:'Space Grotesk';font-weight:700;font-size:45px;color:#fff;margin-top:12px;letter-spacing:-.01em}
+  .hero .s{font-size:27px;color:#e7d9f7;margin-top:12px;line-height:1.32}
+  .feat{margin-top:38px;display:flex;flex-direction:column;gap:17px}
+  .f{display:flex;gap:17px;align-items:flex-start}
+  .f .b{flex:0 0 auto;width:12px;height:12px;border-radius:50%;margin-top:13px;
+    background:linear-gradient(140deg,var(--accent),var(--accent2));box-shadow:0 0 16px rgba(255,121,198,.5)}
+  .f p{font-size:28px;line-height:1.3;color:#f0e8fb}
+  .spacer{flex:1}
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:26px;
+    border-top:1px solid rgba(255,121,198,.16);padding-top:28px}
+  .foot .url{font-family:'Space Grotesk';font-weight:600;font-size:27px;color:#f6eeff}
+  .stores{display:flex;align-items:center;gap:22px}
+  .stores img{height:34px;width:auto;display:block}
+</style></head>
+<body>
+  <div class="top">
+    <div class="kick">ai chats, kept properly</div>
+    <img class="applogo" src="logos/chat2pdf-app.png" alt="Chat2PDF icon">
+  </div>
+  <h1>Chat2PDF</h1>
+  <div class="sub">turns your ai conversations into <b>documents you can actually sit down and read</b>.</div>
+
+  <div class="logos">
+    <img src="logos/openai.svg" alt="ChatGPT">
+    <img src="logos/claude.svg" alt="Claude">
+    <img src="logos/googlegemini.svg" alt="Gemini">
+    <img src="logos/perplexity.svg" alt="Perplexity">
+    <img src="logos/grok.svg" alt="Grok">
+    <img src="logos/deepseek.svg" alt="DeepSeek">
+  </div>
+  <div class="into">into <b>pdf, word, html</b> or <b>markdown</b>, nicely typeset</div>
+
+  <div class="hero">
+    <div class="k">built for how people actually read</div>
+    <div class="big">dyslexia · adhd · low vision · visual stress</div>
+    <div class="s">presets that set the font, spacing, size and page colour, so a long answer stops being a grey wall of text.</div>
+  </div>
+
+  <div class="feat">
+    <div class="f"><div class="b"></div><p>keeps your code, real equations and mermaid diagrams intact</p></div>
+    <div class="f"><div class="b"></div><p>grab a few messages, or export a whole history at once</p></div>
+    <div class="f"><div class="b"></div><p>runs on your device, nothing ever gets uploaded</p></div>
+  </div>
+
+  <div class="spacer"></div>
+  <div class="foot">
+    <div class="url">github.com/Keerthivasan-Venkitajalam/chat2pdf</div>
+    <div class="stores">
+      <img src="logos/chrome.svg" alt="Chrome">
+      <img src="logos/edge.svg" alt="Edge">
+      <img src="logos/firefox.svg" alt="Firefox">
+    </div>
+  </div>
+</body></html>
