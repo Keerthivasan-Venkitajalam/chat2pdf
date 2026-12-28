@@ -267,7 +267,7 @@ npm run build:site && npm run e2e:site   # the website and web version, in Chrom
 - The translations were not reviewed by native speakers; corrections are welcome in `src/i18n/`.
 - Word's contents page isn't generated (Word would ask to update fields on opening); PDF and web pages have one.
 - Shared links (`/share/…`) are not supported; open the conversation itself.
-- The unpacked extension is about 58 MB (28 MB Typst compiler, 13 MB colour emoji font, 5 MB Mermaid loaded only on demand); store packages are 24 MB.
+- The unpacked extension is about 61 MB (28 MB Typst compiler, 13 MB colour emoji font, 5 MB Mermaid loaded only on demand); the Chrome package is 26 MB.
 
 ## Contributing, security and conduct
 
