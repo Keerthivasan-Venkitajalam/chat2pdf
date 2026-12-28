@@ -225,6 +225,43 @@ describe('Word', () => {
       expect(doc).toContain('Sources');
     }
   });
+
+  const documentXml = async (text: string, o: Partial<ExportOptions> = {}) => {
+    const opts = options({ look: 'academic', format: 'docx', ...o });
+    const c = { ...chat(), messages: [{ id: 'm', role: 'assistant' as const, blocks: [{ type: 'markdown' as const, text }] }] };
+    return strFromU8(unzipSync((await renderDocx(c, opts, {})).bytes)['word/document.xml']);
+  };
+  const paragraph = (doc: string, words: string) => doc.match(/<w:p>.*?<\/w:p>/gs)?.find((p) => p.includes(words)) ?? '';
+
+  it('starts right-to-left lines at the right, lists and table cells too', async () => {
+    const doc = await documentXml('هذا نص عربي طويل بما يكفي.\n\n1. اتركه يبرد\n\n| الطريقة | المدة |\n|---|---|\n| قماش | يومان |');
+    // In a right-to-left paragraph Word reads "left" as the side where lines start.
+    for (const words of ['اتركه', 'قماش']) {
+      expect(paragraph(doc, words)).toContain('<w:bidi/>');
+      expect(paragraph(doc, words)).toContain('<w:jc w:val="left"/>');
+    }
+  });
+
+  it('gives each column of a wide table room for its longest word', async () => {
+    const doc = await documentXml(
+      '| Provider | Model | Context window | Input price | Output price | Knowledge cutoff | Supports images | Region |\n|---|---|--:|--:|--:|---|:-:|---|\n| Example Cloud | example-large-2026-11-instruct-preview | 1,000,000 | $3.00 | $15.00 | September 2026 | yes | eu-central-1 |',
+    );
+    const widths = [...(doc.match(/<w:tblGrid>.*?<\/w:tblGrid>/s)?.[0] ?? '').matchAll(/w:w="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(widths).toHaveLength(8);
+    expect(doc).toContain('<w:tblLayout w:type="fixed"/>');
+    // "Knowledge" needs more than "Input", and the table is no wider than the text.
+    expect(widths[5]).toBeGreaterThan(widths[3]);
+    const { width, start, end } = pageLayout(options({ look: 'academic' }));
+    expect(widths.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual((width - start - end) * 20 + 8);
+  });
+
+  it('keeps an emoji out of the run of the words beside it, and a line with a long path unstretched', async () => {
+    const doc = await documentXml('Well done 🎉 to all\n\nOpen C:/Users/someone/AppData/Local/Packages/settings.json now\n\nA plain paragraph.');
+    expect(doc).toMatch(/<w:rFonts w:ascii="Segoe UI Emoji"[^>]*\/>(?:(?!<w:r>).)*🎉<\/w:t>/s);
+    expect(doc).toContain('> to all</w:t>');
+    expect(paragraph(doc, 'settings.json')).toContain('<w:jc w:val="left"/>');
+    expect(paragraph(doc, 'plain paragraph')).not.toContain('<w:jc');
+  });
 });
 
 describe('web page', () => {

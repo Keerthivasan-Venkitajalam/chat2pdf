@@ -15,6 +15,7 @@ import {
   ShadingType,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   TabStopType,
   TextRun,
@@ -45,11 +46,18 @@ import {
 } from '../../model/filter';
 import { TINTS, wordAnchorRuns } from '../../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../../model/types';
+import { columnWidths } from '../columns';
 import { MONO, type WordLook, wordLook } from './look';
 import { latexToOmml } from './omml';
 
 // Word export: native headings (navigation pane), real tables and lists,
 // editable equations (OMML), embedded images, clickable links.
+
+/** Emoji and check boxes: in a run of their own, or Word sets the words beside them in the emoji's font too. */
+const EMOJI = /((?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f|[\u2610-\u2612])(?:\p{Emoji_Modifier}|\ufe0f|\u200d\p{Extended_Pictographic})*)/u;
+
+/** A word too long for the end of most lines, such as a path or an address. */
+const LONG_WORD = /[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{28}/u;
 
 /** Letters of the scripts written from right to left. */
 const HAS_RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
@@ -328,6 +336,16 @@ class Writer {
     return new Paragraph({ ...(this.rtl ? { bidirectional: true } : {}), ...options });
   }
 
+  /** Where lines start: the docx library swaps left and right in right-to-left paragraphs, so name the side of the page. */
+  private get start() {
+    return this.rtl ? AlignmentType.RIGHT : AlignmentType.LEFT;
+  }
+
+  /** A gap in the direction of the page, so it stays between its neighbours in a right-to-left line. */
+  private gap(text = '  '): TextRun {
+    return new TextRun({ text, ...(this.rtl ? { rightToLeft: true } : {}) });
+  }
+
   /** The line beside a quotation or question, on the side where lines start. */
   private sideLine(color: string, size: number): IParagraphOptions {
     const line = single(color, size, 8);
@@ -342,7 +360,7 @@ class Writer {
     const url = conv.url
       ? [
           this.paragraph({
-            alignment: look.title.centred ? AlignmentType.CENTER : AlignmentType.LEFT,
+            alignment: look.title.centred ? AlignmentType.CENTER : this.start,
             children: [this.link(conv.url, [new TextRun({ text: conv.url, style: 'Hyperlink', font: look.label, size: sz(17) })])],
           }),
         ]
@@ -351,7 +369,7 @@ class Writer {
     const line = (text: string, extra: IRunOptions = {}, paragraph: IParagraphOptions = {}) =>
       this.paragraph({
         spacing: { after: 60 },
-        alignment: AlignmentType.LEFT,
+        alignment: this.start,
         ...paragraph,
         children: [this.label(text, { color: look.grey, size: sz(18), ...extra })],
       });
@@ -374,7 +392,7 @@ class Writer {
             border: { top: single(look.ink, 24, 6) },
             tabStops: [this.endTab()],
             spacing: { after: 560 },
-            alignment: AlignmentType.LEFT,
+            alignment: this.start,
             children: [
               ...mark(15),
               this.label(facts[0], { bold: true, color: look.accent, size: sz(18) }),
@@ -404,14 +422,14 @@ class Writer {
     const short = title.length > max ? `${title.slice(0, max - 1).trimEnd()}…` : title;
     if (!this.themed) {
       return this.paragraph({
-        alignment: AlignmentType.RIGHT,
+        alignment: this.rtl ? AlignmentType.LEFT : AlignmentType.RIGHT,
         children: [this.label(`${short}  ·  ${site}`, { font: look.font, color: look.faint, size: sz(15) })],
       });
     }
     const size = look.name === 'academic' ? 19 : 16;
     return this.paragraph({
       tabStops: [this.endTab()],
-      alignment: AlignmentType.LEFT,
+      alignment: this.start,
       border: { bottom: single(look.border, 4, 4) },
       children: [
         this.label(short, { color: look.grey, size: sz(size), italics: look.name === 'academic' && !this.reading.boldEmphasis }),
@@ -423,7 +441,7 @@ class Writer {
   pageNumber(): Paragraph {
     const { look, sz } = this;
     return new Paragraph({
-      alignment: look.name === 'editorial' ? AlignmentType.LEFT : AlignmentType.CENTER,
+      alignment: look.name !== 'editorial' ? AlignmentType.CENTER : this.rtl ? AlignmentType.RIGHT : AlignmentType.LEFT,
       children: [
         new TextRun({
           children: this.themed ? [PageNumber.CURRENT] : [PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES],
@@ -445,8 +463,21 @@ class Writer {
   /** Prose runs, with bold word anchors when that setting is on. */
   private prose(text: string, style: Style, anchors = this.reading.wordAnchors): TextRun[] {
     const run = (part: string, s: Style) => new TextRun({ text: part, ...this.runStyle(s), ...(HAS_RTL.test(part) ? { rightToLeft: true } : {}) });
-    if (!anchors || style.code) return [run(text, style)];
-    return wordAnchorRuns(text).map((r) => run(r.text, r.anchor ? { ...style, bold: true } : style));
+    if (style.code) return [run(text, style)];
+    return text.split(EMOJI).flatMap((part, i) => {
+      if (i % 2)
+        return [
+          new TextRun({
+            text: part,
+            ...this.runStyle(style),
+            bold: false,
+            italics: false,
+            font: /[\u2610-\u2612]/.test(part) ? 'Segoe UI Symbol' : 'Segoe UI Emoji',
+          }),
+        ];
+      if (!part) return [];
+      return anchors ? wordAnchorRuns(part).map((r) => run(r.text, r.anchor ? { ...style, bold: true } : style)) : [run(part, style)];
+    });
   }
 
   turn(m: Message, conv: Conversation, opts: ExportOptions, question?: number, newPage = false): Doc {
@@ -471,7 +502,7 @@ class Writer {
     } else if (look.name === 'academic') {
       head = heading(
         [
-          ...(question ? [this.label(`${question}  `, { bold: true, size: sz(22) })] : []),
+          ...(question ? [this.label(String(question), { bold: true, size: sz(22) }), this.gap()] : []),
           this.label(label, { smallCaps: true, characterSpacing: 10, size: sz(24), color: look.ink }),
           ...meta({ italics: !this.reading.boldEmphasis, size: sz(18) }, '\t'),
         ],
@@ -509,7 +540,7 @@ class Writer {
         transformation: { width: px, height: px },
         altText: { name: '', description: '', title: '' },
       }),
-      ...(spaced || px < 20 ? [new TextRun({ text: '  ' })] : []),
+      ...(spaced || px < 20 ? [this.gap()] : []),
     ];
   }
 
@@ -538,8 +569,8 @@ class Writer {
               const indent = user && look.name !== 'editorial' && !this.reading.minimal ? { indent: { left: 360, right: 360 } } : {};
               return this.para(runs, {
                 ...indent,
-                ...(chunk.includes('\n') ? { alignment: AlignmentType.LEFT } : {}),
-                ...(brief ? { alignment: AlignmentType.LEFT, spacing: { after: 140, line: 276 } } : {}),
+                ...this.edge(chunk),
+                ...(brief ? { alignment: this.start, spacing: { after: 140, line: 276 } } : {}),
               });
             }
             // Classic: a blue-tinted quote; Studio: a neutral card, as Rune draws a raised surface.
@@ -602,7 +633,7 @@ class Writer {
                 this.link(s.url, [new TextRun({ text: s.title, style: 'Hyperlink', font: look.label, size: sz(18) })]),
                 this.label(`  ${hostname(s.url)}`, { color: look.faint, size: sz(16) }),
               ],
-              { spacing: { after: 30 }, indent: { left: 420, hanging: 420 }, alignment: AlignmentType.LEFT },
+              { spacing: { after: 30 }, indent: { left: 420, hanging: 420 }, alignment: this.start },
             ),
           ),
         ];
@@ -681,7 +712,7 @@ class Writer {
             altText: { name: alt || this.tr.t('Image'), description: alt ?? '', title: alt ?? '' },
           }),
         ],
-        { alignment: display && display <= 160 ? AlignmentType.LEFT : AlignmentType.CENTER },
+        { alignment: display && display <= 160 ? this.start : AlignmentType.CENTER },
       ),
       ...(caption ? [this.para([this.label(caption, { color: this.look.grey, size: this.sz(16) })], { alignment: AlignmentType.CENTER })] : []),
     ];
@@ -699,22 +730,26 @@ class Writer {
       if (this.look.justify && !list && !style.quote && depth === 0 && n.type === 'paragraph') {
         const indent = nodes[i - 1]?.type === 'paragraph' ? { indent: { firstLine: 280 } } : {};
         return [
-          this.para(this.inline(n.children, style), { ...indent, ...this.edge(n), spacing: { after: nodes[i + 1]?.type === 'paragraph' ? 0 : 120 } }, style),
+          this.para(
+            this.inline(n.children, style),
+            { ...indent, ...this.edge(plainText(n)), spacing: { after: nodes[i + 1]?.type === 'paragraph' ? 0 : 120 } },
+            style,
+          ),
         ];
       }
       return this.mdBlock(n, style, depth, list);
     });
   }
 
-  /** Word stretches the line before a line break in justified text, so such paragraphs stay ragged. */
-  private edge(n: RootContent): IParagraphOptions {
-    return this.look.justify && plainText(n).includes('\n') ? { alignment: AlignmentType.LEFT } : {};
+  /** Word stretches the line before a line break or a very long word in justified text, so such paragraphs stay ragged. */
+  private edge(text: string): IParagraphOptions {
+    return this.look.justify && (text.includes('\n') || LONG_WORD.test(text)) ? { alignment: this.start } : {};
   }
 
   private mdBlock(n: RootContent, style: Style, depth: number, list?: { ordered: boolean; instance: number; level: number }): Doc {
     switch (n.type) {
       case 'paragraph':
-        return [this.para(this.inline(n.children, style), { ...(list ? this.listProps(list) : {}), ...this.edge(n) }, style)];
+        return [this.para(this.inline(n.children, style), { ...(list ? this.listProps(list) : {}), ...this.edge(plainText(n)) }, style)];
       case 'heading':
         return [
           this.paragraph({
@@ -746,15 +781,15 @@ class Writer {
             const prefix =
               typeof item.checked === 'boolean'
                 ? [
-                    new TextRun({
-                      text: this.look.name === 'terminal' ? (item.checked ? '[x] ' : '[ ] ') : item.checked ? '☑ ' : '☐ ',
-                      ...this.runStyle(style),
-                    }),
+                    ...(this.look.name === 'terminal'
+                      ? [new TextRun({ text: item.checked ? '[x]' : '[ ]', ...this.runStyle(style) })]
+                      : this.prose(item.checked ? '☑' : '☐', style, false)),
+                    this.gap(' '),
                   ]
                 : [];
             // A checkbox takes the place of the bullet.
             const place = prefix.length ? { indent: { left: 360 * (ctx.level + 1), hanging: 360 }, spacing: { after: 40 } } : this.listProps(ctx);
-            out.push(this.para([...prefix, ...this.inline(first.children, style)], { ...place, alignment: AlignmentType.LEFT }, style));
+            out.push(this.para([...prefix, ...this.inline(first.children, style)], { ...place, alignment: this.start }, style));
           } else if (first) out.push(...this.mdBlock(first, style, depth + 1, ctx));
           for (const child of rest) {
             if (child.type === 'list') out.push(...this.mdBlock(child, style, depth + 1, ctx));
@@ -805,11 +840,23 @@ class Writer {
       },
       terminal: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: single(look.border, 4) },
     }[look.name];
-    const small = this.sz(cols > 5 ? look.body - 5 : look.body - 2);
+    // Many columns: smaller text, less space between them, and no column narrower than its longest word.
+    const dense = cols > 5;
+    const sides = dense ? 50 : 100;
+    const total = look.page.width - look.page.left - look.page.right;
+    const cells = t.children.map((r) => Array.from({ length: cols }, (_, i) => (r.children[i] ? plainText(r.children[i]) : '')));
+    const mono = look.name === 'terminal' && look.font === MONO;
+    const share = (size: number) => columnWidths(cells, (total - cols * sides * 2) / (size * 10 * (mono ? 0.6 : 0.52)));
+    let small = this.sz(dense ? look.body - 5 : look.body - 2);
+    while (small > 13 && share(small).tight) small--;
+    const { widths } = share(small);
+    const whole = widths?.reduce((a, b) => a + b, 0) ?? 1;
+    const twips = widths?.map((w) => Math.round(sides * 2 + ((total - cols * sides * 2) * w) / whole));
     const table = new Table({
       ...(this.rtl ? { visuallyRightToLeft: true } : {}),
       ...(look.name === 'academic' ? { alignment: AlignmentType.CENTER } : {}),
-      width: look.name === 'academic' && cols <= 5 ? { size: 0, type: WidthType.AUTO } : { size: 100, type: WidthType.PERCENTAGE },
+      width: look.name === 'academic' && !twips ? { size: 0, type: WidthType.AUTO } : { size: 100, type: WidthType.PERCENTAGE },
+      ...(twips ? { columnWidths: twips, layout: TableLayoutType.FIXED } : {}),
       borders,
       rows: t.children.map(
         (r, ri) =>
@@ -818,12 +865,13 @@ class Writer {
             cantSplit: true,
             children: Array.from({ length: cols }, (_, ci) => {
               const cell = r.children[ci];
-              const align = t.align?.[ci] === 'center' ? AlignmentType.CENTER : t.align?.[ci] === 'right' ? AlignmentType.RIGHT : AlignmentType.LEFT;
+              const align = t.align?.[ci] === 'center' ? AlignmentType.CENTER : t.align?.[ci] === 'right' ? AlignmentType.RIGHT : this.start;
               const head = ri === 0;
               return new TableCell({
                 shading: head && !this.themed ? { type: ShadingType.CLEAR, color: 'auto', fill: look.fill } : undefined,
                 ...(this.themed && head && last > 0 ? { borders: { bottom: single(look.ink, look.name === 'editorial' ? 6 : 4) } } : {}),
-                margins: { top: this.themed ? 45 : 60, bottom: this.themed ? 45 : 60, left: 100, right: 100 },
+                margins: { top: this.themed ? 45 : 60, bottom: this.themed ? 45 : 60, left: sides, right: sides },
+                ...(twips ? { width: { size: twips[ci], type: WidthType.DXA } } : {}),
                 children: [
                   this.paragraph({
                     alignment: align,

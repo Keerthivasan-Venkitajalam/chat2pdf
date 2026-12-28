@@ -22,6 +22,7 @@ import { FONTS, TINTS, wordAnchorRuns, type ReadingOptions } from '../../model/r
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../../model/types';
 import { langIcon, siteIcon, userIcon } from '../../brand';
 import { STUDIO, STUDIO_SYNTAX, studioApplies, themeFor } from '../../model/looks';
+import { columnWidths } from '../columns';
 import { DARK_TM_THEME, lookTmTheme, monoTmTheme, TEMPLATE } from './template';
 
 /** An image ready to embed: its path in the compiler's virtual file system and pixel size. */
@@ -479,9 +480,10 @@ class Emitter {
     const dense = cols > DENSE_COLUMNS;
     const cells = t.children.map((r) => Array.from({ length: cols }, (_, i) => (r.children[i] ? plainText(r.children[i]) : '')));
     const outside = this.longest;
-    const widths = this.columnWidths(cells, dense);
+    const room = (this.width + (dense ? this.margin : 0)) / (this.size * (dense ? 0.8 : 0.9) * this.charWidth) - cols * CELL_EDGES;
+    const { widths, tight } = columnWidths(cells, room);
     const [head, ...body] = t.children;
-    if (widths === null && head && body.length) {
+    if (tight && head && body.length) {
       this.longest = Math.floor(outside * 0.6);
       const record = (r: Table['children'][number]) =>
         arr(Array.from({ length: cols }, (_, i) => (r.children[i]?.children.length ? `{\n${this.inline(r.children[i].children)}\n}` : '""')));
@@ -505,31 +507,6 @@ class Emitter {
     const out = head ? `md-table(${arr(aligns)}, ${arr(row(head))}, ${body.length ? arr(body.map((r) => arr(row(r)))) : '()'}${options})` : '';
     this.longest = outside;
     return out;
-  }
-
-  /**
-   * Column widths in characters for a table too wide for the page, shared out as browsers do: each
-   * column gets its longest word, and what is left goes to the columns with the most text. A table
-   * that fits has none and takes its natural size; null means not even the longest words fit.
-   */
-  private columnWidths(cells: string[][], dense: boolean): number[] | undefined | null {
-    const cols = cells[0]?.length ?? 0;
-    const room = (this.width + (dense ? this.margin : 0)) / (this.size * (dense ? 0.8 : 0.9) * this.charWidth) - cols * CELL_EDGES;
-    // The header row is bold, so wider.
-    const column = (i: number, measure: (cell: string) => number) => Math.max(1, ...cells.map((r, row) => measure(r[i]) * (row ? 1 : 1.15)));
-    const widest = Array.from({ length: cols }, (_, i) => Math.min(120, column(i, visualLength)));
-    const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-    if (sum(widest) <= room) return undefined;
-    const least = Array.from({ length: cols }, (_, i) =>
-      Math.min(
-        16,
-        column(i, (cell) => Math.max(0, ...cell.split(/\s+|(?<=[-/_])/).map(visualLength))),
-      ),
-    );
-    const spare = room - sum(least);
-    if (spare < 0) return null;
-    const wish = widest.map((w, i) => Math.max(0, w - least[i]));
-    return least.map((w, i) => w + (spare * wish[i]) / Math.max(1, sum(wish)));
   }
 
   private inline(nodes: PhrasingContent[]): string {

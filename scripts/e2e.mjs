@@ -344,8 +344,36 @@ try {
     check(strFromU8(files['word/document.xml']).includes('w:background w:color="FBF5E6"'), 'dyslexia .docx has the cream page colour');
     copyFileSync(readingDocx, join(OUT, 'e2e-dyslexia.docx'));
   }
-  // Back to the standard look for the remaining checks.
   await popup.selectOption('select[name="profile"]', 'standard');
+
+  // ---- Looks and the phone page ----
+  await popup.click('label:has(input[value="pdf"])');
+  check((await popup.locator('.looks svg').count()) === 5, 'popup draws a small page for each look');
+  await popup.click('label:has(input[value="editorial"])');
+  check((await popup.$eval('#preview', (el) => getComputedStyle(el).fontFamily)).includes('Source Serif 4'), 'the sample shows the Editorial look');
+  check((await popup.textContent('#look-help'))?.includes('magazine'), 'popup describes the look');
+  await popup.waitForTimeout(400);
+  await popup.screenshot({ path: join(OUT, 'e2e-popup-look.png') });
+  await popup.click('label:has(input[value="phone"])');
+  const lookPdf = await exportOnce('PDF export (Editorial, phone page)', async () => {});
+  if (lookPdf) {
+    const latin = readFileSync(lookPdf).toString('latin1');
+    check(/SourceSerif4/.test(latin) && /LibertinusMath/.test(latin), 'Editorial PDF embeds its text and formula fonts');
+    check(/\/MediaBox\s*\[\s*0 0 255\.\d+ 510\.\d+/.test(latin), 'the page is 90 by 180 mm');
+    copyFileSync(lookPdf, join(OUT, 'e2e-look.pdf'));
+  }
+  const lookDocx = await exportOnce('Word export (Academic)', async () => {
+    await popup.click('label:has(input[value="academic"])');
+    await popup.click('label:has(input[value="a4"])');
+    await popup.click('label:has(input[value="docx"])');
+  });
+  if (lookDocx) {
+    const files = unzipSync(new Uint8Array(readFileSync(lookDocx)));
+    check(strFromU8(files['word/fontTable.xml'] ?? new Uint8Array()).includes('Libertinus Serif'), 'Academic .docx embeds its font');
+    copyFileSync(lookDocx, join(OUT, 'e2e-look.docx'));
+  }
+  // Back to the standard look for the remaining checks.
+  await popup.click('label:has(input[value="classic"])');
   await popup.setViewportSize({ width: 360, height: 600 });
 
   // ---- keyboard shortcut: the same handler, called directly (tests can't press extension shortcuts) ----
