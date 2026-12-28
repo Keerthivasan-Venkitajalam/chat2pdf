@@ -16,6 +16,8 @@ const FONTS = [
   ['Lexend', 'Copyright 2018 The Lexend Project Authors (https://github.com/googlefonts/lexend), with Reserved Font Name "RevReading Lexend"'],
   ['Atkinson Hyperlegible', 'Copyright 2020 Braille Institute of America, Inc.'],
   ['Libertinus Serif', 'Copyright 2012-2024 The Libertinus Project Authors (https://github.com/alerque/libertinus)'],
+  ['Libertinus Math', 'Copyright 2012-2019 The Libertinus Project Authors (https://github.com/alerque/libertinus)'],
+  ['Source Serif 4', 'Copyright 2014-2023 Adobe (http://www.adobe.com/), with Reserved Font Name "Source"'],
   ['OpenDyslexic', 'Copyright 2019 Abbie Gonzalez (https://abbiecod.es), with Reserved Font Name OpenDyslexic'],
 ];
 

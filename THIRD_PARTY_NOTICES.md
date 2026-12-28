@@ -9,7 +9,8 @@ Chat2PDF bundles the following third-party works. Their licences apply to those 
 | Lexend | `public/fonts/Lexend-*` | SIL Open Font License 1.1 |
 | Atkinson Hyperlegible (Braille Institute) | `public/fonts/AtkinsonHyperlegible-*` | SIL Open Font License 1.1 |
 | OpenDyslexic (Abbie Gonzalez) | `public/fonts/OpenDyslexic-*` | SIL Open Font License 1.1 |
-| Libertinus Serif | `public/fonts/LibertinusSerif-*` | SIL Open Font License 1.1 |
+| Libertinus Serif, Libertinus Math | `public/fonts/LibertinusSerif-*`, `LibertinusMath-*` | SIL Open Font License 1.1 |
+| Source Serif 4 (Adobe) | `public/fonts/SourceSerif4*` | SIL Open Font License 1.1 |
 | New Computer Modern Math | `public/fonts/NewCMMath-*` | GUST Font License |
 | Twemoji colour emoji (Twitter) | `public/fonts/TwitterColorEmoji.ttf` | CC BY 4.0 (graphics), MIT (code) |
 | Typst compiler (WebAssembly build via typst.ts) | `typst/compiler.wasm` in the build | Apache-2.0 |

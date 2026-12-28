@@ -601,7 +601,9 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
 #let cover-title(size, weight, tracking: 0em, leading: 0.32em, align-to: start) = {
   let scale = if phone { 0.72 } else { 1 }
   show title: it => text(font: display, size: size * scale, weight: weight, tracking: display-tracking(tracking), hyphenate: false, it.body)
-  set par(leading: leading, justify: false)
+  // Letters of these scripts reach further above and below the line than Latin ones.
+  let tall = cfg.lang in ("ar", "he", "hi", "bn", "pa", "gu", "ta", "te", "kn", "ml", "th")
+  set par(leading: if tall { leading + 0.18em } else { leading }, justify: false)
   // The title element is tagged as the document title in the PDF structure.
   balanced(title(cfg.title), align-to: align-to)
 }

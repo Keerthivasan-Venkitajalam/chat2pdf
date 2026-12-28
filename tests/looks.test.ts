@@ -1,8 +1,9 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { parseConversation } from '../src/adapters/chatgpt/parse';
 import { BUNDLED_FONTS, LOOK_FONTS, labelLocale, loadScriptFonts, WEB_FONTS } from '../src/engine/fonts';
 import { renderPdf } from '../src/engine/pdf';
 import { zipBatch } from '../src/export/batch';
@@ -163,6 +164,22 @@ describe('PDF', () => {
       const theme = themeFor(opts);
       if (theme?.ownFonts) expect(raw).toContain(theme.files.regular.split('-')[0]);
     }, 120_000);
+
+  it('typesets the ChatGPT sample in each look, for the pictures in the README and the stores', async () => {
+    const sample = parseConversation(
+      JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'chatgpt-conversation.json'), 'utf8')),
+      'https://chatgpt.com/c/68ee1d2a-1111-4c2b-9a77-0f0f0f0f0f0f',
+    );
+    sample.assets['file-PLOT1'].data = makePng(400, 240);
+    sample.assets['file-CHART1'].data = makePng(640, 400);
+    for (const look of ALL) {
+      const opts = options({ look });
+      // The sample has one formula on purpose that cannot be typeset; it is shown as its source.
+      const { pdf, fallbacks } = await renderPdf(filterConversation(sample, opts), opts, await nodeCompiler());
+      writeFileSync(join(OUT, `sample-look-${look}.pdf`), pdf);
+      expect(fallbacks).toMatchObject({ images: 0, messages: 0 });
+    }
+  }, 180_000);
 
   it('writes its own words in the language asked for, right to left too', () => {
     const emit = (locale?: string) =>

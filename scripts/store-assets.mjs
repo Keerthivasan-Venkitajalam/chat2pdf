@@ -38,6 +38,7 @@ const pages = (pdf, name, last = 2) => {
 const light = pages('e2e.pdf', 'light');
 const dark = pages('sample-dark.pdf', 'dark');
 const [dyslexia] = pages('reading-dyslexia.pdf', 'dyslexia', 1);
+const looks = Object.fromEntries(['academic', 'editorial', 'terminal'].map((look) => [look, pages(`sample-look-${look}.pdf`, look, 1)[0]]));
 // `soffice --version` waits on a window on Windows, so look for the binary instead of probing it.
 const soffice =
   process.env.SOFFICE ??
@@ -159,7 +160,7 @@ await history.screenshot({ path: historyShot });
 // ---- pictures for the website -------------------------------------------------
 const SITE = join(ROOT, 'site', 'img');
 mkdirSync(SITE, { recursive: true });
-const pictures = { 'pdf-1': light[0], 'pdf-2': light[1], word: word[0], dyslexia, dark: dark[0], popup: popupLight, history: historyShot };
+const pictures = { 'pdf-1': light[0], 'pdf-2': light[1], word: word[0], dyslexia, dark: dark[0], popup: popupLight, history: historyShot, ...looks };
 const frame = await ctx.newPage();
 for (const [name, file] of Object.entries(pictures)) {
   const bytes = readFileSync(file);
@@ -271,6 +272,14 @@ const slides = {
       <img class="paper" src="${url(light[0])}" style="left:790px;top:80px;width:340px;transform:rotate(-3deg)">
       <img class="popup" src="${url(popupMany)}" style="left:610px;top:150px;width:330px">`,
   },
+  'feature-looks': {
+    w: 1280,
+    h: 800,
+    html: `<div class="copy" style="left:60px;top:58px;width:1160px;text-align:center"><p class="eyebrow">Looks</p><h1 style="font-size:50px">One chat, set like a paper, a magazine or a terminal.</h1></div>
+      <img class="paper" src="${url(looks.academic)}" style="left:64px;top:236px;width:368px">
+      <img class="paper" src="${url(looks.editorial)}" style="left:456px;top:236px;width:368px">
+      <img class="paper" src="${url(looks.terminal)}" style="left:848px;top:236px;width:368px">`,
+  },
   'feature-history': {
     w: 1280,
     h: 800,
@@ -296,7 +305,7 @@ const slides = {
   },
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL ?? 'chromium' });
 for (const [name, s] of Object.entries(slides)) {
   const file = join(tmp, `${name}.html`);
   writeFileSync(
