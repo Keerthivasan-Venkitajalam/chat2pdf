@@ -386,6 +386,8 @@ footer {
   font-size: 15px;
 }
 footer a {
+  display: inline-block;
+  padding: 4px 0;
   margin-right: 18px;
   color: inherit;
 }
