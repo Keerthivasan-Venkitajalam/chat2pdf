@@ -250,7 +250,7 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
       text(0.9em, font: if editorial { label-font } else { body-font }, {
         "📎 "
         text(weight: 600, name)
-        if meta != "" { text(fill: pal.muted, "  " + meta) }
+        if meta != "" { text(fill: pal.muted, "  " + box(meta)) }
       }))
   })
 
@@ -348,17 +348,16 @@ export const TEMPLATE = String.raw`#import "/config.typ": cfg
   list(tight: tight, ..items)
 }
 
-#let task-item(checked, body) = {
+/// The box hangs beside the words, so a long task lines up under its first word.
+#let task-item(checked, body) = grid(columns: (auto, 1fr), column-gutter: if terminal { 0.6em } else { 0.5em },
   if terminal {
     text(fill: if checked { pal.accent } else { pal.faint }, if checked { "[x]" } else { "[ ]" })
-    h(0.6em)
   } else {
     box(baseline: 0.1em, width: 0.8em, height: 0.8em, stroke: 0.7pt + pal.muted, radius: if themed { 0pt } else { 1.5pt },
       if checked { place(center + horizon, text(0.7em, weight: 700, fill: pal.accent, "✓")) })
-    h(0.5em)
-  }
-  body
-}
+  },
+  body,
+)
 
 /// Tables: ruled as in a journal (Academic), with a heavy top line and hairlines between rows
 /// (Editorial), as psql prints them (Terminal), or boxed. "dense" is for many columns.
