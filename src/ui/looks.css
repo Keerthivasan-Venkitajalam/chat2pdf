@@ -58,7 +58,8 @@
   /* A little wider than its page, for the longer names some languages have. */
   margin-inline: -4px;
   font-size: 10.5px;
-  line-height: 1.35;
+  /* Room above for letters with a head line or marks (Hindi, Tamil, Arabic), clear of the ring. */
+  line-height: 1.6;
   letter-spacing: -0.01em;
   color: var(--p-label-colour, var(--fg));
   opacity: 0.75;
