@@ -2,8 +2,11 @@
 // They come from many places (the site readers, the engine, batch export), so instead of each
 // place translating its own, they are translated where they are shown: by exact text, or by
 // pattern for those with numbers and names in them. {placeholders} stand for those parts.
+// The second list holds what the site readers write into a chat itself: titles of tool calls and
+// reasoning, and short notes. The exports show those in the document's language.
 
 export const MESSAGES = [
+  'Preparing…',
   'Reading conversation…',
   'Reading thread…',
   'Starting the PDF engine…',
@@ -22,6 +25,8 @@ export const MESSAGES = [
   'Loaded fonts for {list}',
   'Chat {i} of {n}: {message}',
   'the site asked to slow down; trying again in {s} s',
+  'Saving file…',
+  'Packing the ZIP…',
   'Saved {file}',
   'Saved {file} ({notes})',
   'Saved {file}. {n} not exported; the index page says why',
@@ -31,9 +36,20 @@ export const MESSAGES = [
   '{n} images could not be loaded',
   '{n} formula shown as LaTeX source',
   '{n} formulas shown as LaTeX source',
+  '{n} formula kept as LaTeX source',
+  '{n} formulas kept as LaTeX source',
+  '{n} image could not be embedded',
+  '{n} images could not be embedded',
+  '{n} image could not be decoded',
+  '{n} images could not be decoded',
+  '{n} diagram shown as source (Mermaid could not read it)',
+  '{n} diagrams shown as source (Mermaid could not read them)',
+  'Could not download fonts for {list}',
   '{n} message shown as plain text',
   '{n} messages shown as plain text',
   'This conversation has no messages to export.',
+  'Nothing was exported.',
+  'Stopped before this chat',
   'This site is not supported.',
   'Gemini kept loading older messages, so the start of this chat may be missing. Scroll to the top of the chat and export again.',
   'Gemini Notebook kept loading older messages, so the start of this chat may be missing. Scroll to the top of the chat and export again.',
@@ -44,4 +60,41 @@ export const MESSAGES = [
   'Open a notebook first.',
   'No messages found on this page. Gemini may have changed its layout.',
   'Nothing to export yet: this notebook has no summary or chat on the page.',
+  // Opening a data export (src/archive).
+  'There are no chats in this file. Choose the ZIP that ChatGPT or Claude emailed you.',
+  'This export has no chats with messages in it.',
+  'The chats in this file are in a format this version cannot read.',
+  'This file is not a list of chats.',
+  'This file ends too early. Download the export again.',
+  'This file is not a complete ZIP. Download the export again.',
+  'This ZIP is protected with a password.',
+] as const;
+
+export const NOTES = [
+  'Thought',
+  'Thinking',
+  'Thoughts',
+  'Thought process',
+  'Thought process · {summary}',
+  'Thought for {n}s',
+  'Thought for {i}m {s}s',
+  'Output',
+  'Code interpreter',
+  'Analysis tool',
+  'Ran a command',
+  'Tool: {name}',
+  'Notebook summary',
+  'Quoted from {name}',
+  'Searched the web',
+  'Searched the web: {query}',
+  'Read a web page',
+  'Read {url}',
+  'Viewed {name}',
+  'Edited {name}',
+  'Created “{name}” (latest version shown below)',
+  'Edited “{name}” (latest version shown below)',
+  'Edited the canvas document',
+  'Generating image: “{prompt}”',
+  'Unsupported content ({type})',
+  'Error: {error}',
 ] as const;

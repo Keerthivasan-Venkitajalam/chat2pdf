@@ -64,7 +64,8 @@ const word = [join(tmp, 'word-1.png'), join(tmp, 'word-2.png')];
 // ---- popup ------------------------------------------------------------------
 const fixture = readFileSync(join(ROOT, 'tests', 'fixtures', 'chatgpt-conversation.json'), 'utf8');
 const ctx = await chromium.launchPersistentContext(join(tmp, 'profile'), {
-  channel: 'chromium',
+  // PW_CHANNEL=msedge uses the installed Edge instead of Playwright's own Chromium.
+  channel: process.env.PW_CHANNEL ?? 'chromium',
   headless: true,
   args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
 });

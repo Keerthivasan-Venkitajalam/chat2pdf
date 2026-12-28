@@ -35,7 +35,8 @@ const profile = join(tmp, 'profile');
 mkdirSync(profile, { recursive: true });
 
 const ctx = await chromium.launchPersistentContext(profile, {
-  channel: 'chromium',
+  // PW_CHANNEL=msedge uses the installed Edge instead of Playwright's own Chromium.
+  channel: process.env.PW_CHANNEL ?? 'chromium',
   headless: true,
   viewport: { width: 1280, height: 860 },
   args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],

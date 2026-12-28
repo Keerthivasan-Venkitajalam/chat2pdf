@@ -360,7 +360,7 @@ form.addEventListener('submit', async (e) => {
   try {
     const { done, skipped } = await runBatch(chosen, {
       capture: async (chat, step) => {
-        step('Reading…', 0.02);
+        step('Reading conversation…', 0.02);
         return from.load(chat);
       },
       render: async (chat, conv, step) => {

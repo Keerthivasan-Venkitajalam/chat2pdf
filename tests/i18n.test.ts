@@ -1,15 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
 import { DICTIONARIES, locale, pickLocale, setLocale, t, tm, translatePage } from '../src/i18n';
-import { MESSAGES } from '../src/i18n/messages';
+import { MESSAGES, NOTES } from '../src/i18n/messages';
+import { LOOKS } from '../src/model/looks';
 import { PROFILES } from '../src/model/reading';
 import { ROOT } from './helpers';
 
-/** Every string the popup shows: its page's text and labels, t() calls, and the reading profiles' descriptions. */
-function popupStrings(): string[] {
-  const html = readFileSync(join(ROOT, 'src/entrypoints/popup/index.html'), 'utf8');
+/** The text and labels of a page's HTML. */
+function pageStrings(name: string): Set<string> {
+  const html = readFileSync(join(ROOT, 'src/entrypoints', name, 'index.html'), 'utf8');
   const { document } = parseHTML(html);
   const out = new Set<string>();
   // A browser keeps "Calm &amp; minimal" as one text node; join neighbouring text nodes the same way.
@@ -35,12 +36,30 @@ function popupStrings(): string[] {
       const v = el.getAttribute(a);
       if (v) out.add(v);
     }
-  const js = readFileSync(join(ROOT, 'src/entrypoints/popup/main.ts'), 'utf8');
-  for (const m of js.matchAll(/\bt\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)) out.add(m[2].replace(/\\'/g, "'"));
+  return out;
+}
+
+/** Every string the popup, the data export page and the exported documents show. */
+function shownStrings(): string[] {
+  const out = new Set([...pageStrings('popup'), ...pageStrings('archive')]);
+  // The two links the web version adds to the data export page (scripts/build-site.mjs).
+  out.add('About Chat2PDF');
+  for (const file of [
+    'src/entrypoints/popup/main.ts',
+    'src/entrypoints/archive/main.ts',
+    'src/model/filter.ts',
+    ...globSync('src/export/**/*.ts', { cwd: ROOT }),
+  ]) {
+    const js = readFileSync(join(ROOT, file), 'utf8');
+    // t('…') and a choice between two: t(one ? '…' : '…').
+    for (const m of js.matchAll(/\bt\(\s*(?:[\w.]+ \? )?(['"])((?:\\.|(?!\1).)*)\1(?: : (['"])((?:\\.|(?!\3).)*)\3)?/g))
+      for (const s of [m[2], m[4]]) if (s) out.add(s.replace(/\\'/g, "'"));
+  }
+  for (const look of Object.values(LOOKS)) out.add(look.description);
   for (const p of Object.values(PROFILES)) out.add(p.description);
   out.add('Your own settings.');
   for (const f of ['PDF', 'Word', 'Web Page', 'Markdown', 'JSON', 'Text']) out.add(f);
-  for (const m of MESSAGES) out.add(m);
+  for (const m of [...MESSAGES, ...NOTES]) out.add(m);
   return [...out].sort();
 }
 
@@ -48,9 +67,9 @@ const SAME = new Set(['A4', 'Chat2PDF', 'Inter', 'JSON', 'Lexend', 'Markdown', '
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 describe('translations', () => {
-  const keys = popupStrings();
+  const keys = shownStrings();
 
-  it('cover every string the popup shows, with the same placeholders', () => {
+  it('cover every string the popup, the data export page and the documents show, with the same placeholders', () => {
     if (process.env.PRINT_KEYS) console.log(JSON.stringify(keys, null, 1));
     for (const [lang, dict] of Object.entries(DICTIONARIES)) {
       // Names stay as they are in every language.

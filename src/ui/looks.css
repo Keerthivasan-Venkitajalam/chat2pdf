@@ -185,11 +185,6 @@
 .preview.minimal .who::after {
   content: ":";
 }
-.preview.look-classic:not(.minimal) .question {
-  padding: 0.3em 0.7em;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--p-user) 9%, transparent);
-}
 .preview.look-studio .who {
   font-size: 0.74em;
   font-weight: 500;
@@ -210,9 +205,6 @@
 }
 .preview.look-academic .question {
   padding-inline: 1.3em;
-}
-.preview.look-academic:not(.minimal) .question {
-  font-style: italic;
 }
 .preview.look-academic code {
   padding-inline: 0;
@@ -250,6 +242,14 @@
   border-radius: 0;
   background: none;
   font-size: 0.95em;
+}
+.preview.look-classic:not(.minimal) .question {
+  padding: 0.3em 0.7em;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--p-user) 9%, transparent);
+}
+.preview.look-academic:not(.minimal) .question {
+  font-style: italic;
 }
 
 /* ---------- fonts, each loaded when something on the page uses it ---------- */
