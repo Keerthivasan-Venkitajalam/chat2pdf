@@ -1,18 +1,20 @@
 import type { Element, ElementContent, Properties, Root as HastRoot } from 'hast';
 import { toHtml } from 'hast-util-to-html';
 import { common, createLowlight } from 'lowlight';
-import type { Code, Image, Link } from 'mdast';
+import type { Blockquote, Code, Image, Link } from 'mdast';
 import type { InlineMath, Math as MathNode } from 'mdast-util-math';
 import { toHast, type State } from 'mdast-util-to-hast';
-import { STUDIO, STUDIO_SYNTAX, type StudioPalette, studioApplies } from '../model/looks';
+import { type Translator, translator } from '../i18n';
 import { SPRINGS, springEasing } from '../ui/spring';
 import temml from 'temml';
 import { langIcon, siteIcon, svgDataUrl, userIcon } from '../brand';
 import { sniffImage } from '../engine/images';
-import { nestHeadings, parseMarkdown } from '../markdown/parse';
-import { diagramAsset, documentLang, formatBytes, formatDate, formatTime, hostname, messageCount, messagePreview } from '../model/filter';
+import { isPullQuote, nestHeadings, parseMarkdown } from '../markdown/parse';
+import { coverFacts, diagramAsset, documentLang, formatBytes, formatTime, hostname, isBrief, isRtl, messagePreview, RAGGED_LANGS, speaker } from '../model/filter';
+import { themeFor } from '../model/looks';
 import { FONTS, TINTS, wordAnchorRuns, type ReadingOptions } from '../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../model/types';
+import { lookClasses, lookCss } from './html-looks';
 
 // A single self-contained web page: images, diagrams and the reading font are
 // embedded, math is native MathML, code is coloured at export time. It works
@@ -22,8 +24,8 @@ import { SOURCES, type Block, type Conversation, type ExportOptions, type Messag
 export interface HtmlFonts {
   /** The chosen reading font, when it isn't Inter. */
   reading?: { regular: Uint8Array; bold?: Uint8Array };
-  /** Latin WOFF2 cuts of Inter, Inter Tight and JetBrains Mono. */
-  web?: Array<{ family: string; weight: number; style: string; data: Uint8Array }>;
+  /** Latin WOFF2 cuts of the look's fonts. */
+  web?: Array<{ family: string; weight: number | string; style: string; data: Uint8Array }>;
 }
 
 const lowlight = createLowlight(common);
@@ -31,9 +33,17 @@ const lowlight = createLowlight(common);
 export function renderHtml(conv: Conversation, opts: ExportOptions, fonts?: HtmlFonts): Uint8Array {
   const site = SOURCES[conv.source];
   const r = opts.reading;
+  const tr = translator(opts.locale);
+  const { t } = tr;
+  const lang = documentLang(conv);
+  // The page is in the chat's language; its buttons and labels may be in another.
+  const ui = tr.locale === lang ? '' : ` lang="${tr.locale}"`;
   const ctx: Ctx = {
     conv,
     opts,
+    tr,
+    ui,
+    themed: !!themeFor(opts),
     anchors: r.wordAnchors,
     colour: !r.minimal,
     avatars: {
@@ -42,19 +52,11 @@ export function renderHtml(conv: Conversation, opts: ExportOptions, fonts?: Html
     },
   };
   const turns = conv.messages.map((m, i) => turn(m, i, ctx));
-  const meta = [
-    site.name,
-    conv.model,
-    messageCount(conv),
-    conv.createdAt && `Started ${formatDate(new Date(conv.createdAt))}`,
-    `Exported ${formatDate(new Date())}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const toc = conv.messages.map((m, i) => (m.role === 'user' ? `<li><a href="#m${i + 1}">${esc(messagePreview(m, 60))}</a></li>` : '')).join('');
+  const meta = coverFacts(conv, tr).join(' · ');
+  const toc = conv.messages.map((m, i) => (m.role === 'user' ? `<li><a href="#m${i + 1}">${esc(messagePreview(m, 60, tr))}</a></li>` : '')).join('');
 
   const html = `<!doctype html>
-<html lang="${esc(documentLang(conv))}" data-theme="${opts.theme}">
+<html lang="${esc(lang)}"${isRtl(lang) ? ' dir="rtl"' : ''}${RAGGED_LANGS.has(lang) ? ' data-ragged' : ''} data-theme="${opts.theme}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -64,25 +66,25 @@ export function renderHtml(conv: Conversation, opts: ExportOptions, fonts?: Html
 <style>${fontFaces(r, fonts)}${css(r, opts, site.accent, site.accentDark)}</style>
 <link rel="icon" href="${svgDataUrl(siteIcon(conv.source, '#1f2328'))}">
 </head>
-<body class="${[r.minimal && 'minimal', r.boldEmphasis && 'bold-emph', r.highContrast && 'hc', r.separateTurns && 'separate', studioApplies(opts) && 'studio'].filter(Boolean).join(' ')}">
-<a class="skip" href="#chat">Skip to the conversation</a>
+<body class="${[r.minimal && 'minimal', r.boldEmphasis && 'bold-emph', r.highContrast && 'hc', r.separateTurns && 'separate', ...lookClasses(opts)].filter(Boolean).join(' ')}">
+<a class="skip" href="#chat"${ui}>${esc(t('Skip to the conversation'))}</a>
 <div class="layout">
-<nav class="toc" aria-label="Questions in this conversation">
-<p class="toc-title">Questions</p>
+<nav class="toc" aria-label="${esc(t('Questions in this conversation'))}">
+<p class="toc-title"${ui}>${esc(t('Questions'))}</p>
 <ol>${toc}</ol>
 </nav>
 <main id="chat">
 <header class="doc-head">
 <p class="kicker">${r.minimal ? '' : `<img class="logo" src="${svgDataUrl(siteIcon(conv.source, '#1f2328'))}" alt="" data-mono="${['chatgpt', 'grok', 'notebook'].includes(conv.source)}">`}${esc(site.name)}</p>
 <h1>${esc(conv.title)}</h1>
-<p class="meta">${esc(meta)}${conv.url && /^https:/.test(conv.url) ? ` · <a href="${esc(conv.url)}">Open original</a>` : ''}</p>
-<button type="button" class="theme" aria-label="Switch between light and dark">◐</button>
+<p class="meta"${ui}>${esc(meta)}${conv.url && /^https:/.test(conv.url) ? ` · <a href="${esc(conv.url)}">${esc(t('Open original'))}</a>` : ''}</p>
+<button type="button" class="theme" aria-label="${esc(t('Switch between light and dark'))}">◐</button>
 </header>
 ${turns.join('\n')}
-<footer class="doc-foot">Exported with Chat2PDF. Processed entirely on the reader's device.</footer>
+<footer class="doc-foot"${ui}>${esc(t('Exported with Chat2PDF, entirely on this device.'))}</footer>
 </main>
 </div>
-<script>${SCRIPT}</script>
+<script>${SCRIPT.replace('$COPY', scriptText(t('Copy'))).replace('$COPIED', scriptText(t('Copied')))}</script>
 </body>
 </html>
 `;
@@ -94,18 +96,27 @@ interface Ctx {
   opts: ExportOptions;
   anchors: boolean;
   colour: boolean;
+  tr: Translator;
+  /** lang attribute for the page's own words, when the chat is in another language. */
+  ui: string;
+  /** One of the looks with a layout of its own. */
+  themed: boolean;
   avatars: { user: string; assistant: string };
 }
 
 function turn(m: Message, i: number, ctx: Ctx): string {
   const user = m.role === 'user';
-  const label = user ? 'You' : SOURCES[ctx.conv.source].assistant;
-  const time = ctx.opts.includeTimestamps ? formatTime(m.createdAt) : undefined;
+  const { t, locale } = ctx.tr;
+  const label = speaker(m, ctx.conv, ctx.tr);
+  const time = ctx.opts.includeTimestamps ? formatTime(m.createdAt, locale) : undefined;
+  const brief = user && ctx.themed && isBrief(m);
   const model = !user && m.model && m.model !== ctx.conv.model ? m.model : undefined;
-  const body = m.blocks.map((b) => block(b, ctx)).join('\n');
+  const body = m.blocks
+    .map((b) => (brief && (b.type === 'text' || b.type === 'markdown') ? `<div class="brief">${block(b, ctx)}</div>` : block(b, ctx)))
+    .join('\n');
   return `<article class="turn ${m.role}" id="m${i + 1}" aria-label="${esc(label)}">
-<h2 class="who">${ctx.opts.reading.minimal ? '' : `<span class="avatar"><img src="${user ? ctx.avatars.user : ctx.avatars.assistant}" alt=""${!user && ['chatgpt', 'grok', 'notebook'].includes(ctx.conv.source) ? ' data-mono="true"' : ''}></span>`}<span class="name">${esc(label)}</span>${model ? `<span class="tag">${esc(model)}</span>` : ''}${time ? `<time>${esc(time)}</time>` : ''}<a class="anchor" href="#m${i + 1}" aria-label="Link to this message">#</a></h2>
-<div class="body">${body}</div>
+<h2 class="who">${ctx.opts.reading.minimal ? '' : `<span class="avatar"><img src="${user ? ctx.avatars.user : ctx.avatars.assistant}" alt=""${!user && ['chatgpt', 'grok', 'notebook'].includes(ctx.conv.source) ? ' data-mono="true"' : ''}></span>`}<span class="name"${user ? ctx.ui : ''}>${esc(label)}</span>${model ? `<span class="tag">${esc(model)}</span>` : ''}${time ? `<time${ctx.ui}>${esc(time)}</time>` : ''}<a class="anchor" href="#m${i + 1}" aria-label="${esc(t('Link to this message'))}">#</a></h2>
+<div class="body${brief ? ' short' : ''}">${body}</div>
 </article>`;
 }
 
@@ -116,9 +127,15 @@ function block(b: Block, ctx: Ctx): string {
     case 'text':
       return `<div class="plain">${b.text
         .trim()
-        .split('\n')
-        .map((l) => prose(l, ctx))
-        .join('<br>')}</div>`;
+        .split(/\n[ \t]*\n\s*/)
+        .map(
+          (p) =>
+            `<p>${p
+              .split('\n')
+              .map((l) => prose(l, ctx))
+              .join('<br>')}</p>`,
+        )
+        .join('')}</div>`;
     case 'code':
       return codeBlock(b.language, b.code, ctx, b.title);
     case 'output':
@@ -128,32 +145,32 @@ function block(b: Block, ctx: Ctx): string {
     case 'attachment':
       return `<p class="attachment"><span aria-hidden="true">📎</span> <strong>${esc(b.name)}</strong>${b.size ? ` <span class="muted">${esc(formatBytes(b.size))}</span>` : ''}</p>`;
     case 'reasoning':
-      return `<details class="reasoning"><summary>${esc(b.title ?? 'Reasoning')}</summary><div class="md">${markdown(b.text, ctx)}</div></details>`;
+      return `<details class="reasoning"><summary>${esc(ctx.tr.tm(b.title ?? 'Reasoning'))}</summary><div class="md">${markdown(b.text, ctx)}</div></details>`;
     case 'document':
-      return `<section class="document"><h3>${esc(b.title)}</h3>${b.language ? codeBlock(b.language, b.content, ctx) : `<div class="md">${markdown(b.content, ctx)}</div>`}</section>`;
+      return `<section class="document"><h3>${esc(ctx.tr.tm(b.title))}</h3>${b.language ? codeBlock(b.language, b.content, ctx) : `<div class="md">${markdown(b.content, ctx)}</div>`}</section>`;
     case 'sources':
-      return `<section class="sources"><h3>Sources</h3><ol>${b.items
+      return `<section class="sources"><h3${ctx.ui}>${esc(ctx.tr.t('Sources'))}</h3><ol>${b.items
         .filter((s) => safeUrl(s.url))
         .map((s) => `<li><a href="${esc(s.url)}">${esc(s.title)}</a> <span class="muted">${esc(hostname(s.url))}</span></li>`)
         .join('')}</ol></section>`;
     case 'notice':
-      return `<p class="notice">${esc(b.text)}</p>`;
+      return `<p class="notice">${esc(ctx.tr.tm(b.text))}</p>`;
   }
 }
 
 function figure(assetId: string, alt: string | undefined, caption: string | undefined, ctx: Ctx, width?: number): string {
   const asset = ctx.conv.assets[assetId];
-  const name = alt || 'image';
-  if (!asset?.data?.length) return `<p class="missing">Image not available: ${esc(name)}</p>`;
+  const name = alt || ctx.tr.t('Image');
+  if (!asset?.data?.length) return `<p class="missing"${ctx.ui}>${esc(ctx.tr.t('Image not available: {name}', { name }))}</p>`;
   const size = width ? ` style="width:${Math.round(width)}px"` : '';
-  const align = width && width <= 160 ? ' style="text-align:left"' : '';
+  const align = width && width <= 160 ? ' style="text-align:start"' : '';
   return `<figure${align}><img src="${dataUrl(asset.data, asset.mimeType)}" alt="${esc(name)}" loading="lazy"${size}>${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
 }
 
 function codeBlock(lang: string, code: string, ctx: Ctx, title?: string): string {
   const diagram = ctx.opts.renderDiagrams ? diagramAsset(ctx.conv, lang, code) : undefined;
   if (diagram) {
-    return `<figure class="diagram"><img src="${dataUrl(diagram.data!, 'image/svg+xml')}" alt="Diagram"><details><summary>Diagram source</summary>${codeBlock('', code, { ...ctx, opts: { ...ctx.opts, renderDiagrams: false } }, 'mermaid')}</details></figure>`;
+    return `<figure class="diagram"><img src="${dataUrl(diagram.data!, 'image/svg+xml')}" alt="${esc(ctx.tr.t('Diagram'))}"><details><summary${ctx.ui}>${esc(ctx.tr.t('Diagram source'))}</summary>${codeBlock('', code, { ...ctx, opts: { ...ctx.opts, renderDiagrams: false } }, 'mermaid')}</details></figure>`;
   }
   const l = lang.trim().toLowerCase();
   let inner: string;
@@ -166,8 +183,8 @@ function codeBlock(lang: string, code: string, ctx: Ctx, title?: string): string
   } else inner = esc(code.replace(/\n$/, ''));
   const icon = langIcon(l, '#3b3f46', !ctx.colour);
   const name = icon?.name ?? l;
-  const head = `${icon ? `<img class="lang" src="${svgDataUrl(icon.svg)}" alt=""${icon.svg.includes('#3b3f46') ? ' data-mono="true"' : ''}>` : ''}<span>${esc(name || 'code')}</span>${title ? `<span class="title">${esc(title)}</span>` : ''}`;
-  return `<div class="code"><div class="code-head">${head}<button type="button" class="copy">Copy</button></div><pre><code${l ? ` class="language-${esc(l)}"` : ''}>${inner}</code></pre></div>`;
+  const head = `${icon ? `<img class="lang" src="${svgDataUrl(icon.svg)}" alt=""${icon.svg.includes('#3b3f46') ? ' data-mono="true"' : ''}>` : ''}<span${name ? '' : ctx.ui}>${esc(name || ctx.tr.t('Code'))}</span>${title ? `<span class="title">${esc(ctx.tr.tm(title))}</span>` : ''}`;
+  return `<div class="code"><div class="code-head">${head}<button type="button" class="copy"${ctx.ui}>${esc(ctx.tr.t('Copy'))}</button></div><pre><code${l ? ` class="language-${esc(l)}"` : ''}>${inner}</code></pre></div>`;
 }
 
 // ---------- Markdown (mdast) → HTML ----------
@@ -179,10 +196,16 @@ function markdown(text: string, ctx: Ctx): string {
       code: (_s: State, n: Code) => raw(codeBlock(n.lang ?? '', n.value, ctx)),
       math: (_s: State, n: MathNode) => raw(math(n.value, true)),
       inlineMath: (_s: State, n: InlineMath) => raw(math(n.value, false)),
+      blockquote: (s: State, n: Blockquote) => ({
+        type: 'element',
+        tagName: 'blockquote',
+        properties: ctx.themed && isPullQuote(n) ? { className: ['pull'] } : {},
+        children: s.wrap(s.all(n), true),
+      }),
       superscript: (s: State, n: any) => ({ type: 'element', tagName: 'sup', properties: {}, children: s.all(n) }) as Element,
       subscript: (s: State, n: any) => ({ type: 'element', tagName: 'sub', properties: {}, children: s.all(n) }) as Element,
       // Remote images would load from the web when the file is opened; link to them instead.
-      image: (_s: State, n: Image) => (safeUrl(n.url) ? raw(`<a href="${esc(n.url)}">[Image: ${esc(n.alt || 'image')}]</a>`) : raw(esc(n.alt ?? ''))),
+      image: (_s: State, n: Image) => (safeUrl(n.url) ? raw(`<a href="${esc(n.url)}">[${esc(n.alt ? ctx.tr.t('Image: {name}', { name: n.alt }) : ctx.tr.t('Image'))}]</a>`) : raw(esc(n.alt ?? ''))),
       link: (s: State, n: Link) => {
         const children = s.all(n);
         if (!safeUrl(n.url)) return children;
@@ -248,44 +271,6 @@ function fontFaces(r: ReadingOptions, fonts?: HtmlFonts): string {
   return out;
 }
 
-/** The Studio look (Rune's OpenCode design): palette, monospace labels and syntax colours. */
-function studioCss(r: ReadingOptions): string {
-  const vars = (p: StudioPalette) =>
-    `--page:${p.page};--ink:${p.ink};--muted:${p.muted};--border:${p.border};--subtle:${p.raised};--user:${p.raised};--code:${p.raised};--link:${p.link};--accent:${p.ink};--user-accent:${p.muted}${r.font === 'inter' ? ';--display:var(--font)' : ''}`;
-  const light = { ...STUDIO.light, page: r.tint === 'none' ? STUDIO.light.page : TINTS[r.tint].hex };
-  const syntax = (rules: string[][], prefix: string) =>
-    rules
-      .map(([scope, color]) => {
-        const classes = HLJS_SCOPES[scope];
-        return classes ? classes.map((c) => `${prefix}.studio .hljs-${c}{color:${color}}`).join('') : '';
-      })
-      .join('');
-  const mono = '"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
-  return `:root{${vars(light)}}[data-theme=dark]{${vars(STUDIO.dark)}}
-.studio .avatar{display:none}
-.studio .who{font-family:${mono};text-transform:uppercase;letter-spacing:.06em;font-size:.74em;font-weight:500;color:var(--ink);gap:.9rem}
-.studio .who .name{font-family:inherit;font-weight:500}.studio .user .who{color:var(--muted)}
-.studio .who time,.studio .tag{font-family:inherit;text-transform:none;letter-spacing:0}
-.studio .user .body{border:1px solid var(--border);border-radius:8px}
-.studio .kicker{font-family:${mono};color:var(--muted);font-weight:500;letter-spacing:.06em}
-.studio .doc-head{border-bottom:1px solid var(--border)}
-.studio .toc-title{font-family:${mono};font-weight:500}
-.studio .code,.studio .document{border-radius:6px}.studio .code-head{font-family:${mono}}
-${syntax(STUDIO_SYNTAX.light, '')}${syntax(STUDIO_SYNTAX.dark, '[data-theme=dark] ')}`;
-}
-
-/** highlight.js classes for each TextMate scope group in STUDIO_SYNTAX. */
-const HLJS_SCOPES: Record<string, string[]> = {
-  comment: ['comment', 'quote'],
-  'string, string.quoted, punctuation.definition.string': ['string', 'regexp', 'addition'],
-  'constant.numeric, constant.language, constant.character, constant.other': ['number', 'literal', 'symbol'],
-  'keyword, keyword.control, keyword.operator.word, storage, storage.type, storage.modifier': ['keyword', 'selector-tag', 'built_in', 'doctag'],
-  'entity.name.function, support.function, meta.function-call': ['title', 'section'],
-  'entity.name.class, entity.name.type, support.class, support.type': ['type'],
-  'variable.other.property, support.variable.property, entity.other.attribute-name': ['attr', 'property', 'attribute', 'variable'],
-  'entity.name.tag, meta.tag': ['tag', 'name'],
-};
-
 function css(r: ReadingOptions, opts: ExportOptions, accent: string, accentDark: string): string {
   const family = FONTS[r.font].family;
   const stack = `"${family}", ${r.font === 'libertinus' ? 'Georgia, "Times New Roman", serif' : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'}`;
@@ -310,15 +295,15 @@ a{color:var(--link)}
 .layout{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:2.5rem;max-width:calc(var(--measure) + 20rem);margin:0 auto;padding:2rem 1.25rem 4rem}
 .toc{position:sticky;top:1.5rem;align-self:start;max-height:calc(100vh - 3rem);overflow:auto;font-size:.84em;line-height:1.4;letter-spacing:0;word-spacing:0}
 .toc-title{font-weight:700;color:var(--muted);margin:0 0 .5rem;text-transform:uppercase;font-size:.78em;letter-spacing:.06em}
-.toc ol{margin:0;padding-left:1.3em;color:var(--muted)}.toc li{margin:.35em 0}.toc a{color:var(--ink);text-decoration:none}.toc a:hover{text-decoration:underline}
+.toc ol{margin:0;padding-inline-start:1.3em;color:var(--muted)}.toc li{margin:.35em 0}.toc a{color:var(--ink);text-decoration:none}.toc a:hover{text-decoration:underline}
 main{max-width:var(--measure);min-width:0}
 .doc-head{position:relative;border-bottom:2px solid var(--accent);padding-bottom:1rem;margin-bottom:1.5rem}
 .kicker{display:flex;align-items:center;gap:.5em;margin:0;color:var(--accent);font-weight:600;font-size:.78em;text-transform:uppercase;letter-spacing:.1em}
 .kicker .logo{width:1.6em;height:1.6em}
-h1{font-family:var(--display);font-size:2.1em;line-height:1.12;letter-spacing:-.01em;margin:.35em 2.5rem .35em 0}
+h1{font-family:var(--display);font-size:2.1em;line-height:1.12;letter-spacing:-.01em;margin-block:.35em;margin-inline:0 2.5rem}
 [data-theme=dark] img[data-mono=true]{filter:invert(1) brightness(1.6)}
 .meta{margin:0;color:var(--muted);font-size:.85em}
-.theme{position:absolute;top:0;right:0;width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--ink);font-size:1.1rem;cursor:pointer}
+.theme{position:absolute;top:0;inset-inline-end:0;width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--ink);font-size:1.1rem;cursor:pointer}
 .turn{margin:0 0 1.4rem;scroll-margin-top:1rem}
 .separate .turn{padding-bottom:1.4rem;border-bottom:1px solid var(--border);margin-bottom:1.8rem}
 .who{display:flex;align-items:center;gap:.6rem;font-size:.95em;margin:0 0 .5rem;color:var(--accent);letter-spacing:0}
@@ -330,17 +315,19 @@ h1{font-family:var(--display);font-size:2.1em;line-height:1.12;letter-spacing:-.
 .user .who{color:var(--user-accent)}
 .who time,.tag{font-weight:400;color:var(--muted);font-size:.85em}
 .tag{border:1px solid var(--border);border-radius:99px;padding:0 .5em;font-size:.9em}
-.anchor{margin-left:auto;color:var(--muted);text-decoration:none;opacity:0}.turn:hover .anchor,.anchor:focus{opacity:1}
+.anchor{margin-inline-start:auto;color:var(--muted);text-decoration:none;opacity:0}.turn:hover .anchor,.anchor:focus{opacity:1}
 .user .body{background:var(--user);border-radius:12px;padding:.7rem 1rem}
-.minimal .user .body{background:transparent;border-left:3px solid var(--border);border-radius:0}
+.minimal .user .body{background:transparent;border-inline-start:3px solid var(--border);border-radius:0}
 .body>*:first-child,.md>*:first-child{margin-top:0}.body>*:last-child,.md>*:last-child{margin-bottom:0}
-.plain{white-space:normal;overflow-wrap:anywhere}
+/* Each paragraph runs in the direction of its own language. */
+p,li,h1,h3,h4,h5,h6,td,th,summary{unicode-bidi:plaintext}
+main{overflow-wrap:anywhere}td,th{overflow-wrap:normal}:not(pre)>code{unicode-bidi:isolate}
 h3,h4,h5,h6{font-family:var(--display);line-height:1.25;margin:1.3em 0 .5em}
 .md h3,.md h4{font-family:var(--display);line-height:1.2}
 .md h3{font-size:1.2em}.md h4{font-size:1.08em}.md h5,.md h6{font-size:1em}
 p,ul,ol,blockquote,table,figure,.code,details{margin:.75em 0}
 li>p{margin:.25em 0}
-blockquote{border-left:3px solid var(--border);margin-left:0;padding-left:1em;color:var(--muted)}
+blockquote{border-inline-start:3px solid var(--border);margin-inline:0;padding-inline-start:1em;color:var(--muted)}
 .bold-emph em{font-style:normal;font-weight:700}
 b.wa{font-weight:700}
 code{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86em;letter-spacing:0;word-spacing:0}
@@ -349,26 +336,26 @@ code{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,mon
 .code-head{display:flex;align-items:center;gap:.5em;font-size:.75em;font-weight:600;color:var(--muted);padding:.35rem .5rem .35rem .75rem;border-bottom:1px solid var(--border);background:var(--subtle);letter-spacing:0;word-spacing:0}
 .code-head img.lang{width:1.25em;height:1.25em;border-radius:0}
 .code-head .title{font-weight:400;opacity:.85}
-.code-head .copy{margin-left:auto}
+.code-head .copy{margin-inline-start:auto}
 .copy{font:inherit;color:inherit;background:transparent;border:1px solid var(--border);border-radius:6px;padding:.1em .6em;cursor:pointer}
-pre{margin:0;padding:.75rem;overflow:auto;line-height:1.5}
+pre{margin:0;padding:.75rem;overflow:auto;line-height:1.5;direction:ltr;text-align:left}pre.math-src{white-space:pre-wrap}
 table{border-collapse:collapse;display:block;overflow:auto;max-width:100%;font-size:.92em}
-th,td{border:1px solid var(--border);padding:.35em .7em;text-align:left;vertical-align:top}th{background:var(--subtle)}
+th,td{border:1px solid var(--border);padding:.35em .7em;text-align:start;vertical-align:top}th{background:var(--subtle)}
 img{max-width:100%;height:auto;border-radius:6px}
 figure{margin:1em 0;text-align:center}figcaption{color:var(--muted);font-size:.85em;margin-top:.4em}
 .diagram img{background:#fff;padding:.75rem;border:1px solid var(--border)}
-.diagram details{text-align:left}
+.diagram details{text-align:start}
 math[display=block]{overflow-x:auto;overflow-y:hidden;margin:.8em 0}
 .reasoning{border:1px solid var(--border);border-radius:8px;padding:.5rem .9rem;background:var(--subtle);color:var(--muted)}
 .reasoning summary,.diagram summary{cursor:pointer;font-weight:600;font-size:.88em}
-.document{border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;padding:.25rem 1rem .75rem}
-.sources{font-size:.88em}.sources h3{font-size:.9em;color:var(--muted);margin:.8em 0 .3em}.sources ol{padding-left:1.4em;margin:0}
+.document{border:1px solid var(--border);border-inline-start:3px solid var(--accent);border-radius:8px;padding:.25rem 1rem .75rem}
+.sources{font-size:.88em}.sources h3{font-size:.9em;color:var(--muted);margin:.8em 0 .3em}.sources ol{padding-inline-start:1.4em;margin:0}
 .notice{color:var(--muted);font-style:italic;font-size:.9em}
 .attachment{display:inline-block;border:1px solid var(--border);border-radius:8px;padding:.3em .7em;font-size:.9em}
 .muted{color:var(--muted)}
 .missing{border:1px dashed var(--border);border-radius:6px;padding:.6em;color:var(--muted)}
 .doc-foot{margin-top:3rem;color:var(--muted);font-size:.78em}
-${opts.reading.minimal ? '' : HLJS}${studioApplies(opts) ? studioCss(opts.reading) : ''}
+${opts.reading.minimal ? '' : HLJS}${lookCss(opts)}
 .copy{transition:transform ${SPRINGS.bouncy.duration}s ${springEasing(SPRINGS.bouncy)}}.copy.done{transform:scale(1.08)}
 @media (prefers-reduced-motion:reduce){.copy{transition:none}}
 @media (max-width:52rem){.layout{grid-template-columns:1fr;gap:0}.toc{display:none}}
@@ -404,7 +391,7 @@ const HLJS = `.hljs-comment,.hljs-quote{color:#6a737d;font-style:italic}.hljs-ke
 const SCRIPT = `(function(){var d=document.documentElement;
 document.querySelector('.theme').addEventListener('click',function(){d.dataset.theme=d.dataset.theme==='dark'?'light':'dark'});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.copy');if(!b)return;
-var code=b.closest('.code').querySelector('code').innerText;navigator.clipboard.writeText(code).then(function(){b.textContent='Copied';b.classList.add('done');setTimeout(function(){b.textContent='Copy';b.classList.remove('done')},1500)})});
+var code=b.closest('.code').querySelector('code').innerText;navigator.clipboard.writeText(code).then(function(){b.textContent=$COPIED;b.classList.add('done');setTimeout(function(){b.textContent=$COPY;b.classList.remove('done')},1500)})});
 ${DETAILS_SPRING}
 window.addEventListener('beforeprint',function(){document.querySelectorAll('details').forEach(function(x){x.dataset.wasOpen=x.open;x.open=true})});
 window.addEventListener('afterprint',function(){document.querySelectorAll('details').forEach(function(x){x.open=x.dataset.wasOpen==='true'})});})();`;
@@ -414,6 +401,9 @@ window.addEventListener('afterprint',function(){document.querySelectorAll('detai
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
+
+/** A string for the page's script; "</script" can't end it early. */
+const scriptText = (s: string) => JSON.stringify(s).replace(/</g, '\\u003c');
 
 function safeUrl(url: string): boolean {
   return /^(https?:|mailto:)/i.test(url);

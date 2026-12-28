@@ -24,6 +24,41 @@ describe('normalizeMath', () => {
     const tree = parseMarkdown('It costs $5 and $10.');
     expect(JSON.stringify(tree)).not.toContain('inlineMath');
   });
+
+  const inline = (md: string): string[] => {
+    const found: string[] = [];
+    const walk = (n: any) => {
+      if (n.type === 'inlineMath') found.push(n.value);
+      for (const c of n.children ?? []) walk(c);
+    };
+    walk(parseMarkdown(md));
+    return found;
+  };
+
+  it('reads formulas between single dollar signs, as Claude, DeepSeek and Grok write them', () => {
+    expect(inline('Here $h_i$ is the rate of machine $i$, and $\\mu$ the limit; it runs in $O(n)$ or $O(n \\log n)$, with $n-1$ steps and $p^2$.')).toEqual([
+      'h_i', 'i', '\\mu', 'O(n)', 'O(n \\log n)', 'n-1', 'p^2',
+    ]);
+    expect(inline('**$x = 1$**, ($a+b$), $\\text{speed limit} = 3$')).toEqual(['x = 1', 'a+b', '\\text{speed limit} = 3']);
+  });
+
+  it('leaves prices, ranges and shell variables alone', () => {
+    for (const md of [
+      'From $5 to $10, or $5-$10, or $5k–$10k.',
+      'US$5/A$7, and $5/month (vs. $7).',
+      'Set $HOME and $PATH, or $HOME/$USER.',
+      'It is $100K ARR$ or $MY_LONG_VARIABLE$.',
+      'Escaped \\$x\\$ and `$x$` in code.',
+    ]) {
+      expect(inline(md), md).toEqual([]);
+    }
+  });
+
+  it('sets $$ … $$ on its own line as a displayed formula, and inside a sentence as an inline one', () => {
+    const tree = parseMarkdown('Before\n$$a = b$$\nafter $$c$$ it.\n\n- item\n\n  $$d$$');
+    expect(tree.children.map((c) => c.type)).toEqual(['paragraph', 'math', 'paragraph', 'list']);
+    expect((tree.children[3] as any).children[0].children.map((c: any) => c.type)).toEqual(['paragraph', 'math']);
+  });
 });
 
 describe('tstr', () => {

@@ -93,12 +93,17 @@ export interface ChatSummary {
 
 export type Format = 'pdf' | 'docx' | 'html' | 'markdown' | 'json' | 'txt';
 
+/** `phone` is a page as wide as a phone's screen, so a PDF reads there without zooming. */
+export type Paper = 'a4' | 'us-letter' | 'phone';
+
 export interface ExportOptions {
   format: Format;
   theme: 'light' | 'dark';
-  paper: 'a4' | 'us-letter';
-  /** Classic, or Studio: the Rune / OpenCode design language (see looks.ts). */
+  paper: Paper;
+  /** The design of the page (see looks.ts). */
   look: Look;
+  /** Language of the document's own words ("You", "Sources", dates); English when absent. */
+  locale?: string;
   /** Font, spacing, colour and layout for comfortable reading (see reading.ts). */
   reading: ReadingOptions;
   includeReasoning: boolean;

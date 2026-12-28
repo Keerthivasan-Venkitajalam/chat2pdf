@@ -1,4 +1,3 @@
-import { studioApplies } from '../../model/looks';
 import {
   AlignmentType,
   BorderStyle,
@@ -17,41 +16,31 @@ import {
   Table,
   TableCell,
   TableRow,
+  TabStopType,
   TextRun,
   WidthType,
   type IParagraphOptions,
+  type IRunOptions,
+  type ITableBordersOptions,
   type ParagraphChild,
 } from 'docx';
 import type { PhrasingContent, RootContent, Table as MdTable } from 'mdast';
 import { langIcon, siteIcon, userIcon } from '../../brand';
 import { codeLanguages } from '../../engine/diagrams';
 import { sniffImage } from '../../engine/images';
+import { type Translator, translator } from '../../i18n';
 import { nestHeadings, parseMarkdown } from '../../markdown/parse';
-import { diagramAsset, formatBytes, formatDate, formatTime, hostname, messageCount } from '../../model/filter';
-import { FONTS, TINTS, wordAnchorRuns } from '../../model/reading';
+import { coverFacts, diagramAsset, documentLang, formatBytes, formatTime, hostname, isBrief, isRtl, RAGGED_LANGS, speaker } from '../../model/filter';
+import { TINTS, wordAnchorRuns } from '../../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../../model/types';
+import { MONO, type WordLook, wordLook } from './look';
 import { latexToOmml } from './omml';
 
 // Word export: native headings (navigation pane), real tables and lists,
 // editable equations (OMML), embedded images, clickable links.
 
-const MONO = 'JetBrains Mono';
-const CODE_FILL = 'F6F8FA';
-const USER_FILL = 'EEF3FA';
-
-/** Colours that change with the high-contrast setting. */
-interface Palette {
-  grey: string;
-  faint: string;
-  border: string;
-  ink: string;
-}
-const NORMAL: Palette = { grey: '59636E', faint: '8C959F', border: 'D0D7DE', ink: '1F2328' };
-const HIGH_CONTRAST: Palette = { grey: '262626', faint: '3A3A3A', border: '4A4A4A', ink: '000000' };
-/** The Studio look: Rune's OpenCode greys (see src/model/looks.ts). */
-const STUDIO_PAL: Palette = { grey: '6F6F6F', faint: '8F8F8F', border: 'DBDBDB', ink: '171717' };
-const PAGE = { a4: { width: 11906, height: 16838 }, 'us-letter': { width: 12240, height: 15840 } }; // twips
-const BODY_WIDTH_PX = 600; // ~6.25 in at 96 dpi
+/** Letters of the scripts written from right to left. */
+const HAS_RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 
 type Doc = Array<Paragraph | Table>;
 interface Style {
@@ -66,13 +55,17 @@ interface Style {
   quote?: boolean;
   /** Extra left indent (twips) for continuation paragraphs inside list items. */
   indent?: number;
+  /** Size in half-points, when it differs from the text around it. */
+  size?: number;
 }
 
 export interface DocxOptions {
   /** Re-encodes images Word can't embed (WebP, SVG without fallback…) as PNG. */
   convertImage?: (data: Uint8Array, mimeType: string) => Promise<Uint8Array>;
-  /** Files of the body font (Inter or the chosen reading font), embedded so the document looks the same on any computer. */
+  /** Files of the body font (the look's, or the chosen reading font), embedded so the document looks the same on any computer. */
   fontFiles?: FontFiles;
+  /** Files of the font for names and labels, when the look has another one for them. */
+  labelFiles?: FontFiles;
   /** JetBrains Mono, embedded for code. */
   monoFiles?: FontFiles;
   /** Rasterises a logo (SVG) to PNG at the given pixel size, as the fallback Word needs for SVG images. */
@@ -90,68 +83,60 @@ interface Logo {
 export async function renderDocx(
   conv: Conversation,
   opts: ExportOptions,
-  { convertImage, fontFiles, monoFiles, rasterise }: DocxOptions = {},
+  { convertImage, fontFiles, labelFiles, monoFiles, rasterise }: DocxOptions = {},
 ): Promise<{ bytes: Uint8Array; fallbacks: { math: number; images: number } }> {
   const site = SOURCES[conv.source];
   const images = await prepareImages(conv, convertImage);
   const r = opts.reading;
-  const studio = studioApplies(opts);
-  const pal = r.highContrast ? HIGH_CONTRAST : studio ? STUDIO_PAL : NORMAL;
-  const w = new Writer(images, studio ? STUDIO_PAL.ink : site.accent.slice(1), pal, r, studio);
+  const tr = translator(opts.locale);
+  const lang = documentLang(conv);
+  const rtl = isRtl(lang);
+  const look = wordLook(opts, conv.source, !!fontFiles);
+  if (RAGGED_LANGS.has(lang)) look.justify = false;
+  const themed = look.name !== 'classic' && look.name !== 'studio';
+  const w = new Writer(images, look, r, tr, rtl);
   if (opts.renderDiagrams) w.diagramFor = (lang, code) => diagramAsset(conv, lang, code)?.id;
-  if (rasterise && !r.minimal && !studio) {
+  if (rasterise && (look.logos || themed) && !r.minimal) {
     const enc = new TextEncoder();
-    const logo = async (svg: string): Promise<Logo | undefined> => {
+    const logo = async (svg: string, px = 96): Promise<Logo | undefined> => {
       try {
-        return { svg: enc.encode(svg), png: await rasterise(svg, 96) };
+        return { svg: enc.encode(svg), png: await rasterise(svg, px) };
       } catch {
         return undefined;
       }
     };
-    w.logos.site = await logo(siteIcon(conv.source, `#${pal.ink}`));
-    w.logos.user = await logo(userIcon('#2F6FDF'));
-    for (const lang of codeLanguages(conv)) {
-      const icon = langIcon(lang, '#3B3F46');
-      if (icon && !w.logos[`lang:${icon.slug}`]) w.logos[`lang:${icon.slug}`] = await logo(icon.svg);
+    w.logos.site = await logo(siteIcon(conv.source, `#${look.ink}`), themed ? 160 : 96);
+    if (look.logos) {
+      if (!themed) w.logos.user = await logo(userIcon('#2F6FDF'));
+      for (const lang of codeLanguages(conv)) {
+        const icon = langIcon(lang, '#3B3F46');
+        if (icon && !w.logos[`lang:${icon.slug}`]) w.logos[`lang:${icon.slug}`] = await logo(icon.svg);
+      }
     }
   }
-  // The body font is embedded (Inter, or the reading font); without the files Word would substitute Calibri.
-  const font = r.font === 'inter' ? (fontFiles ? 'Inter' : 'Calibri') : FONTS[r.font].family;
+  const { font, page } = look;
   const sz = (halfPoints: number) => Math.round(halfPoints * r.size);
-  const page = PAGE[opts.paper];
-  const textWidth = r.shortLines ? Math.round(65 * 0.5 * 11 * r.size * 20 * (1 + r.letterSpacing * 2)) : Infinity;
-  const marginX = Math.max(1134, Math.round((page.width - Math.min(textWidth, page.width - 2268)) / 2));
 
-  const children: Doc = [
-    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(conv.title)] }),
-    new Paragraph({
-      spacing: { after: 60 },
-      children: [
-        new TextRun({
-          text: [
-            site.name,
-            conv.model,
-            messageCount(conv),
-            conv.createdAt && `Started ${formatDate(new Date(conv.createdAt))}`,
-            `Exported ${formatDate(new Date())}`,
-          ]
-            .filter(Boolean)
-            .join('  ·  '),
-          color: pal.grey,
-          size: 18,
-        }),
-      ],
-    }),
-  ];
-  if (conv.url)
-    children.push(
-      new Paragraph({ children: [new ExternalHyperlink({ link: conv.url, children: [new TextRun({ text: conv.url, style: 'Hyperlink', size: 17 })] })] }),
-    );
-  if (!r.separateTurns) children.push(rule(pal.border));
+  const children: Doc = [...w.cover(conv)];
+  if (!r.separateTurns && (!themed || look.name === 'academic')) children.push(rule(look.border));
 
   let questions = 0;
-  for (const m of conv.messages) children.push(...w.turn(m, conv, opts, opts.pageBreaks && m.role === 'user' && questions++ > 0));
+  for (const m of conv.messages) {
+    const question = m.role === 'user' ? ++questions : undefined;
+    children.push(...w.turn(m, conv, opts, question, opts.pageBreaks && !!question && question > 1));
+  }
 
+  const start = AlignmentType.LEFT;
+  const marker = look.name === 'editorial' || look.name === 'terminal' ? { color: look.accent } : {};
+  const heading = (n: 1 | 2 | 3 | 4, before: number, after: number, extra: object = {}) => ({
+    id: `Heading${n}`,
+    name: `Heading ${n}`,
+    basedOn: 'Normal',
+    next: 'Normal',
+    quickFormat: true,
+    run: { size: sz(look.headings[n - 1]), bold: true, ...extra },
+    paragraph: { spacing: { before, after }, keepNext: true, alignment: start, indent: { firstLine: 0 } },
+  });
   const doc = new Document({
     ...(r.tint !== 'none' ? { background: { color: TINTS[r.tint].hex.slice(1).toUpperCase() } } : {}),
     fonts: [
@@ -166,7 +151,8 @@ export async function renderDocx(
             },
           ]
         : []),
-      ...(monoFiles ? [{ name: MONO, data: monoFiles.regular as any, bold: monoFiles.bold as any, italic: monoFiles.italic as any }] : []),
+      ...(labelFiles && look.label !== font ? [{ name: look.label, data: labelFiles.regular as any, bold: labelFiles.bold as any }] : []),
+      ...(monoFiles && font !== MONO ? [{ name: MONO, data: monoFiles.regular as any, bold: monoFiles.bold as any, italic: monoFiles.italic as any }] : []),
     ],
     creator: 'Chat2PDF',
     title: conv.title,
@@ -174,54 +160,34 @@ export async function renderDocx(
     styles: {
       default: {
         document: {
-          run: { font, size: sz(22), color: pal.ink, characterSpacing: Math.round(r.letterSpacing * 11 * r.size * 20) },
-          // Word's "single" (240) is about 1.2× the font size.
-          paragraph: { spacing: { after: Math.round(120 * Math.max(0.8, 1 + (r.lineHeight - 1.45) * 2)), line: Math.round((240 * r.lineHeight) / 1.2) } },
+          run: { font, size: sz(look.body), color: look.ink, characterSpacing: Math.round(r.letterSpacing * (look.body / 2) * r.size * 20) },
+          paragraph: {
+            // Word's "single" (240) is about 1.2× the font size.
+            spacing: { after: Math.round(120 * Math.max(0.8, 1 + (r.lineHeight - 1.45) * 2)), line: Math.round((240 * look.lineHeight) / 1.2) },
+            ...(look.justify ? { alignment: AlignmentType.JUSTIFIED } : {}),
+          },
         },
+        hyperlink: { run: { color: look.link, underline: r.highContrast ? {} : { type: 'none' as const } } },
       },
       paragraphStyles: [
-        { id: 'Title', name: 'Title', basedOn: 'Normal', run: { size: sz(44), bold: true }, paragraph: { spacing: { after: 80 } } },
         {
-          id: 'Heading1',
-          name: 'Heading 1',
+          id: 'Title',
+          name: 'Title',
           basedOn: 'Normal',
-          next: 'Normal',
-          quickFormat: true,
-          run: { size: sz(24), bold: true },
-          paragraph: { spacing: { before: 320, after: 120 }, keepNext: true },
+          run: { size: sz(look.title.size), bold: look.title.bold },
+          paragraph: { spacing: { after: 160, line: 264 }, alignment: look.title.centred ? AlignmentType.CENTER : start },
         },
-        {
-          id: 'Heading2',
-          name: 'Heading 2',
-          basedOn: 'Normal',
-          next: 'Normal',
-          quickFormat: true,
-          run: { size: sz(28), bold: true },
-          paragraph: { spacing: { before: 240, after: 80 }, keepNext: true },
-        },
-        {
-          id: 'Heading3',
-          name: 'Heading 3',
-          basedOn: 'Normal',
-          next: 'Normal',
-          quickFormat: true,
-          run: { size: sz(25), bold: true },
-          paragraph: { spacing: { before: 200, after: 60 }, keepNext: true },
-        },
-        {
-          id: 'Heading4',
-          name: 'Heading 4',
-          basedOn: 'Normal',
-          next: 'Normal',
-          run: { size: sz(23), bold: true },
-          paragraph: { spacing: { before: 160, after: 40 }, keepNext: true },
-        },
+        // Messages are Heading 1, so the navigation pane lists them.
+        heading(1, themed ? 400 : 320, 120, look.name === 'academic' ? { bold: false } : {}),
+        heading(2, 280, 90),
+        heading(3, 220, 70),
+        heading(4, 170, 50, look.name === 'academic' && !r.boldEmphasis ? { bold: false, italics: true } : {}),
         {
           id: 'Code',
           name: 'Code',
           basedOn: 'Normal',
-          run: { font: MONO, size: sz(18), characterSpacing: 0 },
-          paragraph: { spacing: { before: 0, after: 0, line: 240 } },
+          run: { font: MONO, size: sz(look.code), characterSpacing: 0 },
+          paragraph: { spacing: { before: 0, after: 0, line: 240 }, alignment: start },
         },
       ],
     },
@@ -232,9 +198,9 @@ export async function renderDocx(
           levels: [0, 1, 2, 3].map((level) => ({
             level,
             format: LevelFormat.BULLET,
-            text: ['•', '◦', '▪', '•'][level],
+            text: (look.name === 'editorial' ? ['–', '–', '–', '–'] : look.name === 'terminal' ? ['-', '-', '-', '-'] : ['•', '◦', '▪', '•'])[level],
             alignment: AlignmentType.LEFT,
-            style: { paragraph: { indent: { left: 360 * (level + 1), hanging: 260 } } },
+            style: { run: marker, paragraph: { indent: { left: 360 * (level + 1), hanging: 260 } } },
           })),
         },
         {
@@ -244,34 +210,22 @@ export async function renderDocx(
             format: [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN, LevelFormat.DECIMAL][level],
             text: `%${level + 1}.`,
             alignment: AlignmentType.LEFT,
-            style: { paragraph: { indent: { left: 360 * (level + 1), hanging: 300 } } },
+            style: { run: marker, paragraph: { indent: { left: 360 * (level + 1), hanging: look.name === 'terminal' ? 360 : 300 } } },
           })),
         },
       ],
     },
     sections: [
       {
-        properties: { page: { size: page, margin: { top: 1300, bottom: 1250, left: marginX, right: marginX } } },
-        headers: {
-          default: new Header({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                children: [new TextRun({ text: `${conv.title.slice(0, 90)}  ·  ${site.name}`, color: pal.faint, size: sz(15) })],
-              }),
-            ],
-          }),
+        properties: {
+          titlePage: themed,
+          page: {
+            size: { width: page.width, height: page.height },
+            margin: { top: page.top, bottom: page.bottom, left: page.left, right: page.right, ...(opts.paper === 'phone' ? { header: 300, footer: 300 } : {}) },
+          },
         },
-        footers: {
-          default: new Footer({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [new TextRun({ children: [PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES], color: pal.faint, size: sz(15) })],
-              }),
-            ],
-          }),
-        },
+        headers: { default: new Header({ children: [w.runningHead(conv.title, site.name)] }), first: new Header({ children: [new Paragraph({})] }) },
+        footers: { default: new Footer({ children: [w.pageNumber()] }), first: new Footer({ children: [w.pageNumber()] }) },
         children,
       },
     ],
@@ -317,6 +271,9 @@ function omml(xml: string): ParagraphChild {
   return root.root[0] as ParagraphChild;
 }
 
+const single = (color: string, size: number, space = 0) => ({ style: BorderStyle.SINGLE, size, color, space });
+const none = { style: BorderStyle.NONE, size: 0, color: 'auto' } as const;
+
 const rule = (color: string) => new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color, space: 4 } }, spacing: { after: 160 } });
 
 class Writer {
@@ -330,49 +287,181 @@ class Writer {
 
   constructor(
     private images: Record<string, PreparedImage>,
-    private accent: string,
-    private pal: Palette,
+    private look: WordLook,
     private reading: ExportOptions['reading'],
-    /** Studio look: names in small monospace capitals, no avatars. */
-    private studio = false,
+    private tr: Translator,
+    /** The document is in Arabic or Hebrew: paragraphs start on the right. */
+    private rtl: boolean,
   ) {}
 
-  /** Prose runs, with bold word anchors when that setting is on. */
-  private prose(text: string, style: Style): TextRun[] {
-    if (!this.reading.wordAnchors || style.code) return [new TextRun({ text, ...runStyle(style) })];
-    return wordAnchorRuns(text).map((r) => new TextRun({ text: r.text, ...runStyle(r.anchor ? { ...style, bold: true } : style) }));
+  private get themed(): boolean {
+    return this.look.name !== 'classic' && this.look.name !== 'studio';
   }
 
-  turn(m: Message, conv: Conversation, opts: ExportOptions, newPage = false): Doc {
+  /** A size in half-points, scaled with the reading settings. */
+  private sz = (halfPoints: number) => Math.round(halfPoints * this.reading.size);
+
+  /** Text width of the page in pixels, for images. */
+  private get widthPx(): number {
+    const { width, left, right } = this.look.page;
+    return Math.round(((width - left - right) / 20) * (96 / 72));
+  }
+
+  /** Text in the page's own words: names, dates, titles of parts. */
+  private label(text: string, extra: IRunOptions = {}): TextRun {
+    return new TextRun({ text, font: this.look.label, ...(HAS_RTL.test(text) ? { rightToLeft: true } : {}), ...extra });
+  }
+
+  private paragraph(options: IParagraphOptions): Paragraph {
+    return new Paragraph({ ...(this.rtl ? { bidirectional: true } : {}), ...options });
+  }
+
+  /** The line beside a quotation or question, on the side where lines start. */
+  private sideLine(color: string, size: number): IParagraphOptions {
+    const line = single(color, size, 8);
+    return { border: this.rtl ? { right: line } : { left: line } };
+  }
+
+  // ---------- page parts ----------
+
+  cover(conv: Conversation): Doc {
+    const { look, sz } = this;
+    const facts = coverFacts(conv, this.tr);
+    const url = conv.url
+      ? [this.paragraph({ alignment: look.title.centred ? AlignmentType.CENTER : AlignmentType.LEFT, children: [this.link(conv.url, [new TextRun({ text: conv.url, style: 'Hyperlink', font: look.label, size: sz(17) })])] })]
+      : [];
+    const title = this.paragraph({ heading: HeadingLevel.TITLE, children: this.prose(conv.title, {}, false) });
+    const line = (text: string, extra: IRunOptions = {}, paragraph: IParagraphOptions = {}) =>
+      this.paragraph({ spacing: { after: 60 }, alignment: AlignmentType.LEFT, ...paragraph, children: [this.label(text, { color: look.grey, size: sz(18), ...extra })] });
+    const mark = (px: number) => this.logo('site', px, false);
+    switch (look.name) {
+      case 'academic': {
+        const centred = { alignment: AlignmentType.CENTER };
+        const n = conv.model ? 2 : 1;
+        return [
+          ...(this.logos.site ? [this.paragraph({ ...centred, spacing: { before: 240, after: 200 }, children: mark(34) })] : []),
+          title,
+          line(facts.slice(0, n).join('  ·  '), { size: sz(24), smallCaps: true, characterSpacing: 10, color: look.ink }, centred),
+          line(facts.slice(n).join('  ·  '), { size: sz(20) }, centred),
+          ...url,
+        ];
+      }
+      case 'editorial':
+        return [
+          this.paragraph({
+            border: { top: single(look.ink, 24, 6) },
+            tabStops: [this.endTab()],
+            spacing: { after: 560 },
+            alignment: AlignmentType.LEFT,
+            children: [...mark(15), this.label(facts[0], { bold: true, color: look.accent, size: sz(18) }), this.label(`\t${facts.at(-1)}`, { color: look.grey, size: sz(16) })],
+          }),
+          title,
+          line(facts.slice(1, -1).join('  ·  '), { size: sz(18) }),
+          ...url,
+        ];
+      case 'terminal':
+        return [
+          ...(this.logos.site ? [this.paragraph({ spacing: { after: 120 }, children: mark(40) })] : []),
+          title,
+          line(facts[0], { bold: true, color: look.accent }, { border: { top: { style: BorderStyle.DASHED, size: 6, color: look.grey, space: 8 } } }),
+          line(facts.slice(1).join('  ·  ')),
+          ...url,
+        ];
+      default:
+        return [title, line(facts.join('  ·  ')), ...url];
+    }
+  }
+
+  runningHead(title: string, site: string): Paragraph {
+    const { look, sz } = this;
+    const max = Math.floor((this.widthPx * 0.72) / (sz(15) * 0.35));
+    const short = title.length > max ? `${title.slice(0, max - 1).trimEnd()}…` : title;
+    if (!this.themed) {
+      return this.paragraph({ alignment: AlignmentType.RIGHT, children: [this.label(`${short}  ·  ${site}`, { font: look.font, color: look.faint, size: sz(15) })] });
+    }
+    const size = look.name === 'academic' ? 19 : 16;
+    return this.paragraph({
+      tabStops: [this.endTab()],
+      alignment: AlignmentType.LEFT,
+      border: { bottom: single(look.border, 4, 4) },
+      children: [
+        this.label(short, { color: look.grey, size: sz(size), italics: look.name === 'academic' && !this.reading.boldEmphasis }),
+        new TextRun({ children: ['\t', ...(look.name === 'academic' ? [PageNumber.CURRENT] : [site])], font: look.label, color: look.grey, size: sz(size) }),
+      ],
+    });
+  }
+
+  pageNumber(): Paragraph {
+    const { look, sz } = this;
+    return new Paragraph({
+      alignment: look.name === 'editorial' ? AlignmentType.LEFT : AlignmentType.CENTER,
+      children: [
+        new TextRun({
+          children: this.themed ? [PageNumber.CURRENT] : [PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES],
+          font: look.label,
+          color: look.name === 'editorial' ? look.ink : look.faint,
+          bold: look.name === 'editorial',
+          size: sz(look.name === 'academic' ? 19 : 15),
+        }),
+      ],
+    });
+  }
+
+  private endTab = () => ({ type: TabStopType.RIGHT, position: this.look.page.width - this.look.page.left - this.look.page.right });
+
+  private link(url: string, children: ParagraphChild[]): ExternalHyperlink {
+    return new ExternalHyperlink({ link: url, children });
+  }
+
+  /** Prose runs, with bold word anchors when that setting is on. */
+  private prose(text: string, style: Style, anchors = this.reading.wordAnchors): TextRun[] {
+    const run = (part: string, s: Style) => new TextRun({ text: part, ...this.runStyle(s), ...(HAS_RTL.test(part) ? { rightToLeft: true } : {}) });
+    if (!anchors || style.code) return [run(text, style)];
+    return wordAnchorRuns(text).map((r) => run(r.text, r.anchor ? { ...style, bold: true } : style));
+  }
+
+  turn(m: Message, conv: Conversation, opts: ExportOptions, question?: number, newPage = false): Doc {
+    const { look, sz } = this;
     const user = m.role === 'user';
-    const label = user ? 'You' : SOURCES[conv.source].assistant;
-    const meta = [!user && m.model && m.model !== conv.model ? m.model : undefined, opts.includeTimestamps ? formatTime(m.createdAt) : undefined]
+    const label = speaker(m, conv, this.tr);
+    const facts = [!user && m.model && m.model !== conv.model ? m.model : undefined, opts.includeTimestamps ? formatTime(m.createdAt, this.tr.locale) : undefined]
       .filter(Boolean)
       .join('  ·  ');
-    const color = this.reading.minimal ? this.pal.ink : user ? '2F6FDF' : this.accent;
-    const heading = this.studio
-      ? new Paragraph({
-          heading: HeadingLevel.HEADING_1,
-          pageBreakBefore: newPage,
-          children: [
-            new TextRun({ text: label.toUpperCase(), font: MONO, size: 16, bold: false, characterSpacing: 20, color: user ? this.pal.grey : this.pal.ink }),
-            ...(meta ? [new TextRun({ text: `   ${meta}`, font: MONO, color: this.pal.faint, size: 15, bold: false })] : []),
-          ],
-        })
-      : new Paragraph({
-          heading: HeadingLevel.HEADING_1,
-          pageBreakBefore: newPage,
-          children: [
-            ...this.logo(user ? 'user' : 'site', 20),
-            new TextRun({ text: this.reading.minimal ? `${label}:` : label, color }),
-            ...(meta ? [new TextRun({ text: `   ${meta}`, color: this.pal.faint, size: 16, bold: false })] : []),
-          ],
-        });
-    return [...(this.reading.separateTurns ? [rule(this.pal.border)] : []), heading, ...m.blocks.flatMap((b) => this.block(b))];
+    const color = user ? look.user : look.accent;
+    const meta = (extra: IRunOptions, gap = '   ') => (facts ? [this.label(`${gap}${facts}`, { color: look.faint, size: sz(16), bold: false, ...extra })] : []);
+    const heading = (children: ParagraphChild[], extra: IParagraphOptions = {}) =>
+      this.paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: newPage, ...extra, children });
+    const minimal = this.reading.minimal;
+    let head: Paragraph;
+    if (minimal) head = heading([this.label(`${label}:`, { color: look.ink, bold: true }), ...meta({})]);
+    else if (look.name === 'studio') {
+      head = heading([this.label(label.toUpperCase(), { size: sz(16), bold: false, characterSpacing: 20, color }), ...meta({ size: sz(15) })]);
+    } else if (look.name === 'academic') {
+      head = heading(
+        [
+          ...(question ? [this.label(`${question}  `, { bold: true, size: sz(22) })] : []),
+          this.label(label, { smallCaps: true, characterSpacing: 10, size: sz(24), color: look.ink }),
+          ...meta({ italics: !this.reading.boldEmphasis, size: sz(18) }, '\t'),
+        ],
+        { tabStops: [this.endTab()], ...(user && !this.reading.separateTurns ? { border: { top: single(look.border, 4, 7) } } : {}) },
+      );
+    } else if (look.name === 'editorial') {
+      head = heading([...(user ? [] : this.logo('site', 14)), this.label(label, { color, bold: true, size: sz(18) }), ...meta({ size: sz(16) })], {
+        ...(user && !this.reading.separateTurns ? { border: { top: single(look.ink, 6, 7) } } : {}),
+      });
+    } else if (look.name === 'terminal') {
+      head = heading([this.label(label, { color, bold: true }), ...meta({ size: sz(17) }, '\t')], {
+        tabStops: [this.endTab()],
+        border: { bottom: single(user ? color : look.border, 6, 3) },
+      });
+    } else head = heading([...this.logo(user ? 'user' : 'site', 20), this.label(label, { color }), ...meta({})]);
+    const brief = user && this.themed && !minimal && isBrief(m);
+    const style: Style = brief && look.name === 'editorial' ? { size: sz(30), bold: true } : brief && look.name === 'academic' && !this.reading.boldEmphasis ? { italics: true } : {};
+    return [...(this.reading.separateTurns ? [rule(look.border)] : []), head, ...m.blocks.flatMap((b) => this.block(b, user, style))];
   }
 
   /** A small inline logo followed by a space, or nothing when there is none. */
-  private logo(key: string, px: number): ParagraphChild[] {
+  private logo(key: string, px: number, spaced = true): ParagraphChild[] {
     const l = this.logos[key];
     if (!l) return [];
     return [
@@ -383,31 +472,41 @@ class Writer {
         transformation: { width: px, height: px },
         altText: { name: '', description: '', title: '' },
       }),
-      new TextRun({ text: '  ' }),
+      ...(spaced || px < 20 ? [new TextRun({ text: '  ' })] : []),
     ];
   }
 
   private para(children: ParagraphChild[], extra: IParagraphOptions = {}, style: Style = {}): Paragraph {
-    const quote = style.quote ? { border: { left: { style: BorderStyle.SINGLE, size: 18, color: this.pal.border, space: 8 } } } : {};
-    const left = (style.quote ? 300 : 0) + (style.indent ?? 0);
-    return new Paragraph({ ...quote, ...(left ? { indent: { left } } : {}), ...extra, children });
+    const { look } = this;
+    // Academic sets quotations in from both sides; the others draw a line beside them.
+    const inset = style.quote && look.name === 'academic';
+    const line = style.quote && !inset ? this.sideLine(this.themed ? look.accent : look.border, this.themed ? 12 : 18) : {};
+    const left = (style.quote ? (inset ? 440 : 300) : 0) + (style.indent ?? 0);
+    return this.paragraph({ ...line, ...(left ? { indent: { left, ...(inset ? { right: 440 } : {}) } } : {}), ...extra, children });
   }
 
-  block(b: Block): Doc {
+  block(b: Block, user = false, style: Style = {}): Doc {
+    const { look, sz, tr } = this;
     switch (b.type) {
       case 'markdown':
-        return this.markdown(b.text);
+        return this.markdown(b.text, style);
       case 'text':
-        return b.text.split(/\n{2,}/).map((chunk) =>
-          this.para(
-            chunk.split('\n').flatMap((line, i) => [...(i ? [new TextRun({ break: 1 })] : []), ...this.prose(line, {})]),
-            {
-              // Studio: a neutral card, as Rune draws a raised surface; classic: a blue-tinted quote.
-              shading: { type: ShadingType.CLEAR, color: 'auto', fill: this.studio ? 'F3F3F3' : USER_FILL },
-              border: { left: { style: BorderStyle.SINGLE, size: this.studio ? 6 : 18, color: this.studio ? 'DBDBDB' : '2F6FDF', space: 8 } },
-            },
-          ),
-        );
+        return b.text
+          .trim()
+          .split(/\n[ \t]*\n\s*/)
+          .map((chunk) => {
+            const runs = chunk.split('\n').flatMap((line, i) => [...(i ? [new TextRun({ break: 1 })] : []), ...this.prose(line, style)]);
+            const brief = !!style.size;
+            if (this.themed || !user) {
+              const indent = user && look.name !== 'editorial' && !this.reading.minimal ? { indent: { left: 360, right: 360 } } : {};
+              return this.para(runs, { ...indent, ...(brief ? { alignment: AlignmentType.LEFT, spacing: { after: 140, line: 276 } } : {}) });
+            }
+            // Classic: a blue-tinted quote; Studio: a neutral card, as Rune draws a raised surface.
+            return this.para(runs, {
+              shading: { type: ShadingType.CLEAR, color: 'auto', fill: look.userFill },
+              ...this.sideLine(look.userLine, look.name === 'studio' ? 6 : 18),
+            });
+          });
       case 'code':
         return this.code(b.code, b.language, b.title);
       case 'output':
@@ -424,75 +523,105 @@ class Writer {
                 .filter(Boolean)
                 .map((s) => `  ·  ${s}`)
                 .join(''),
-              color: this.pal.grey,
+              color: look.grey,
             }),
           ]),
         ];
       case 'reasoning':
         return [
-          this.para([new TextRun({ text: b.title ?? 'Reasoning', bold: true, color: this.pal.grey, size: 18 })], { spacing: { after: 40 } }),
-          ...this.markdown(b.text, { italics: !this.reading.boldEmphasis, color: this.pal.grey, quote: true }),
+          this.para([this.label(tr.tm(b.title ?? 'Reasoning'), { bold: true, color: look.grey, size: sz(18) })], { spacing: { after: 40 }, keepNext: true }),
+          ...this.markdown(b.text, { italics: !this.reading.boldEmphasis, color: look.grey, quote: true }),
         ];
       case 'document':
         return [
-          this.para([new TextRun({ text: b.title, bold: true })], {
-            shading: { type: ShadingType.CLEAR, color: 'auto', fill: CODE_FILL },
-            border: { top: { style: BorderStyle.SINGLE, size: 4, color: this.pal.border, space: 2 } },
-            spacing: { before: 160, after: 60 },
+          this.para([new TextRun({ text: tr.tm(b.title), bold: true, ...(this.themed ? { size: sz(look.headings[2]) } : {}) })], {
+            ...(this.themed ? {} : { shading: { type: ShadingType.CLEAR, color: 'auto', fill: look.fill } }),
+            border: { top: this.themed ? single(look.ink, 12, 5) : single(look.border, 4, 2) },
+            spacing: { before: 200, after: 80 },
+            keepNext: true,
           }),
           ...(b.language ? this.code(b.content, b.language) : this.markdown(b.content)),
         ];
       case 'sources':
         return [
-          this.para([new TextRun({ text: 'SOURCES', bold: true, color: this.pal.grey, size: 16 })], { spacing: { before: 120, after: 40 } }),
+          this.para(
+            [
+              this.label(this.themed ? tr.t('Sources') : tr.t('Sources').toUpperCase(), {
+                bold: true,
+                color: look.name === 'terminal' ? look.accent : this.themed ? look.ink : look.grey,
+                size: sz(this.themed ? 18 : 16),
+              }),
+            ],
+            { spacing: { before: 200, after: 60 }, keepNext: true },
+          ),
           ...b.items.map((s, i) =>
             this.para(
               [
-                new TextRun({ text: `${i + 1}. `, size: 18 }),
-                new ExternalHyperlink({ link: s.url, children: [new TextRun({ text: s.title, style: 'Hyperlink', size: 18 })] }),
-                new TextRun({ text: `  ${hostname(s.url)}`, color: this.pal.faint, size: 16 }),
+                this.label(look.name === 'academic' ? `[${i + 1}]\t` : `${i + 1}.\t`, { size: sz(18) }),
+                this.link(s.url, [new TextRun({ text: s.title, style: 'Hyperlink', font: look.label, size: sz(18) })]),
+                this.label(`  ${hostname(s.url)}`, { color: look.faint, size: sz(16) }),
               ],
-              { spacing: { after: 20 } },
+              { spacing: { after: 30 }, indent: { left: 420, hanging: 420 }, alignment: AlignmentType.LEFT },
             ),
           ),
         ];
       case 'notice':
-        return [this.para([new TextRun({ text: b.text, italics: true, color: this.pal.grey, size: 18 })])];
+        return [this.para([new TextRun({ text: tr.tm(b.text), italics: !this.reading.boldEmphasis, color: look.grey, size: sz(18) })])];
     }
   }
 
   private code(code: string, lang: string, title?: string): Doc {
+    const { look, sz, tr } = this;
     const diagram = this.diagramFor?.(lang, code);
-    if (diagram && this.images[diagram]) return this.image(diagram, 'Diagram');
-    const shade = { type: ShadingType.CLEAR, color: 'auto', fill: CODE_FILL } as const;
+    if (diagram && this.images[diagram]) return this.image(diagram, tr.t('Diagram'));
+    const { name } = look;
+    // Academic: hairlines above and below. Terminal: a thin box. The others: a shaded block.
+    const edge = single(name === 'terminal' ? look.grey : look.border, 4, name === 'terminal' ? 6 : 4);
+    const box = (first: boolean, last: boolean): IParagraphOptions =>
+      name === 'academic'
+        ? { border: { ...(first ? { top: edge } : {}), ...(last ? { bottom: edge } : {}) } }
+        : name === 'terminal'
+          ? { border: { left: edge, right: edge, ...(first ? { top: edge } : {}), ...(last ? { bottom: edge } : {}) }, indent: { left: 130, right: 130 } }
+          : { shading: { type: ShadingType.CLEAR, color: 'auto', fill: look.fill } };
     const icon = langIcon(lang, '#3B3F46');
-    const label = [icon?.name ?? lang, title].filter(Boolean).join('  ·  ');
+    const label = [icon?.name ?? lang, title && tr.tm(title)].filter(Boolean).join('  ·  ');
     const lines = code.replace(/\n$/, '').split('\n');
-    const labelFont = this.reading.font === 'inter' ? undefined : FONTS[this.reading.font].family;
+    // A short block is not split over two pages.
+    const keep = lines.length <= 14;
     return [
       ...(label
         ? [
-            this.para(
-              [...(icon ? this.logo(`lang:${icon.slug}`, 13) : []), new TextRun({ text: label, bold: true, color: this.pal.grey, size: 15, font: labelFont })],
-              { style: 'Code', shading: shade, spacing: { before: 120 } },
-            ),
+            new Paragraph({
+              children: [
+                ...(icon ? this.logo(`lang:${icon.slug}`, 13) : []),
+                this.label(label, { font: name === 'studio' ? MONO : look.label, bold: name !== 'academic', color: look.grey, size: sz(name === 'academic' ? 17 : 15) }),
+              ],
+              style: 'Code',
+              ...box(true, false),
+              spacing: { before: 160 },
+              keepNext: true,
+            }),
           ]
         : []),
-      ...lines.map((line, i) =>
-        this.para([new TextRun({ text: line || ' ', font: MONO })], {
-          style: 'Code',
-          shading: shade,
-          spacing: { before: !label && i === 0 ? 120 : 0, after: i === lines.length - 1 ? 160 : 0 },
-          keepLines: true,
-        }),
+      ...lines.map(
+        (line, i) =>
+          new Paragraph({
+            children: [new TextRun({ text: line || ' ', font: MONO })],
+            style: 'Code',
+            ...box(!label && i === 0, i === lines.length - 1),
+            spacing: { before: !label && i === 0 ? 160 : 0, after: i === lines.length - 1 ? 200 : 0 },
+            keepLines: true,
+            keepNext: keep && i < lines.length - 1,
+          }),
       ),
     ];
   }
 
   private image(assetId: string, alt?: string, caption?: string, display?: number): Doc {
     const img = this.images[assetId];
-    if (!img) return [this.para([new TextRun({ text: `[Image not available: ${alt ?? 'image'}]`, italics: true, color: this.pal.grey })])];
-    const scale = Math.min(1, BODY_WIDTH_PX / img.width, 520 / img.height, display ? display / img.width : 1);
+    if (!img) return [this.para([this.label(`[${this.tr.t('Image not available: {name}', { name: alt || this.tr.t('Image') })}]`, { italics: true, color: this.look.grey })])];
+    const height = (this.look.page.height / 20) * (96 / 72) * 0.46;
+    const scale = Math.min(1, this.widthPx / img.width, height / img.height, display ? display / img.width : 1);
     return [
       this.para(
         [
@@ -500,12 +629,12 @@ class Writer {
             type: img.type,
             data: img.data,
             transformation: { width: Math.round(img.width * scale), height: Math.round(img.height * scale) },
-            altText: { name: alt ?? 'image', description: alt ?? '', title: alt ?? '' },
+            altText: { name: alt || this.tr.t('Image'), description: alt ?? '', title: alt ?? '' },
           }),
         ],
         { alignment: display && display <= 160 ? AlignmentType.LEFT : AlignmentType.CENTER },
       ),
-      ...(caption ? [this.para([new TextRun({ text: caption, color: this.pal.grey, size: 16 })], { alignment: AlignmentType.CENTER })] : []),
+      ...(caption ? [this.para([this.label(caption, { color: this.look.grey, size: this.sz(16) })], { alignment: AlignmentType.CENTER })] : []),
     ];
   }
 
@@ -516,7 +645,14 @@ class Writer {
   }
 
   private blocks(nodes: RootContent[], style: Style, depth: number, list?: { ordered: boolean; instance: number; level: number }): Doc {
-    return nodes.flatMap((n) => this.mdBlock(n, style, depth, list));
+    return nodes.flatMap((n, i) => {
+      // Justified pages indent a paragraph that follows another, instead of leaving space between them.
+      if (this.look.justify && !list && !style.quote && depth === 0 && n.type === 'paragraph') {
+        const indent = nodes[i - 1]?.type === 'paragraph' ? { indent: { firstLine: 280 } } : {};
+        return [this.para(this.inline(n.children, style), { ...indent, spacing: { after: nodes[i + 1]?.type === 'paragraph' ? 0 : 120 } }, style)];
+      }
+      return this.mdBlock(n, style, depth, list);
+    });
   }
 
   private mdBlock(n: RootContent, style: Style, depth: number, list?: { ordered: boolean; instance: number; level: number }): Doc {
@@ -525,7 +661,7 @@ class Writer {
         return [this.para(this.inline(n.children, style), list ? this.listProps(list) : {}, style)];
       case 'heading':
         return [
-          new Paragraph({
+          this.paragraph({
             // Messages are Heading 1; an answer's own headings nest below them.
             heading: [HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4][Math.min(n.depth, 3) - 1],
             children: this.inline(n.children, style),
@@ -542,7 +678,7 @@ class Writer {
         return [new Paragraph({ alignment: AlignmentType.CENTER, children: [omml(xml)] })];
       }
       case 'blockquote':
-        return this.blocks(n.children, { ...style, color: this.pal.grey, quote: true }, depth);
+        return this.blocks(n.children, { ...style, ...(this.look.name === 'academic' ? {} : { color: this.look.grey }), quote: true }, depth);
       case 'list': {
         const instance = ++this.listInstance;
         return n.children.flatMap((item) => {
@@ -551,7 +687,7 @@ class Writer {
           const [first, ...rest] = item.children;
           const out: Doc = [];
           if (first?.type === 'paragraph') {
-            const prefix = typeof item.checked === 'boolean' ? [new TextRun({ text: item.checked ? '☑ ' : '☐ ', ...runStyle(style) })] : [];
+            const prefix = typeof item.checked === 'boolean' ? [new TextRun({ text: this.look.name === 'terminal' ? (item.checked ? '[x] ' : '[ ] ') : item.checked ? '☑ ' : '☐ ', ...this.runStyle(style) })] : [];
             out.push(this.para([...prefix, ...this.inline(first.children, style)], this.listProps(ctx), style));
           } else if (first) out.push(...this.mdBlock(first, style, depth + 1, ctx));
           for (const child of rest) {
@@ -562,16 +698,17 @@ class Writer {
         });
       }
       case 'table':
-        return [this.table(n, style)];
+        // Word joins a table to whatever follows it; the empty line keeps them apart.
+        return [this.table(n, style), new Paragraph({ spacing: { before: 0, after: 0, line: 160 }, children: [] })];
       case 'thematicBreak':
-        return [rule(this.pal.border)];
+        return [rule(this.look.border)];
       case 'html':
-        return [this.para([new TextRun({ text: n.value, ...runStyle(style) })])];
+        return [this.para([new TextRun({ text: n.value, ...this.runStyle(style) })])];
       case 'footnoteDefinition':
         return [
           this.para([
             new TextRun({ text: `${this.footnote(n.identifier)} `, superScript: true }),
-            ...n.children.flatMap((c) => (c.type === 'paragraph' ? this.inline(c.children, { ...style, color: this.pal.grey }) : [])),
+            ...n.children.flatMap((c) => (c.type === 'paragraph' ? this.inline(c.children, { ...style, color: this.look.grey }) : [])),
           ]),
         ];
       default:
@@ -584,24 +721,48 @@ class Writer {
   }
 
   private table(t: MdTable, style: Style): Table {
+    const { look } = this;
     const cols = Math.max(1, ...t.children.map((r) => r.children.length));
-    return new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
+    const last = t.children.length - 1;
+    // Academic: ruled as in a journal. Editorial: a heavy top line and hairlines. Terminal: lines between columns.
+    const borders: ITableBordersOptions | undefined = {
+      classic: undefined,
+      studio: undefined,
+      academic: { top: single(look.ink, 8), bottom: single(look.ink, 8), left: none, right: none, insideHorizontal: none, insideVertical: none },
+      editorial: { top: single(look.ink, 12), bottom: single(look.border, 4), left: none, right: none, insideHorizontal: single(look.border, 4), insideVertical: none },
+      terminal: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: single(look.border, 4) },
+    }[look.name];
+    const small = this.sz(cols > 5 ? look.body - 5 : look.body - 2);
+    const table = new Table({
+      ...(this.rtl ? { visuallyRightToLeft: true } : {}),
+      ...(look.name === 'academic' ? { alignment: AlignmentType.CENTER } : {}),
+      width: look.name === 'academic' && cols <= 5 ? { size: 0, type: WidthType.AUTO } : { size: 100, type: WidthType.PERCENTAGE },
+      borders,
       rows: t.children.map(
         (r, ri) =>
           new TableRow({
             tableHeader: ri === 0,
+            cantSplit: true,
             children: Array.from({ length: cols }, (_, ci) => {
               const cell = r.children[ci];
               const align = t.align?.[ci] === 'center' ? AlignmentType.CENTER : t.align?.[ci] === 'right' ? AlignmentType.RIGHT : AlignmentType.LEFT;
+              const head = ri === 0;
               return new TableCell({
-                shading: ri === 0 ? { type: ShadingType.CLEAR, color: 'auto', fill: CODE_FILL } : undefined,
-                margins: { top: 60, bottom: 60, left: 100, right: 100 },
+                shading: head && !this.themed ? { type: ShadingType.CLEAR, color: 'auto', fill: look.fill } : undefined,
+                ...(this.themed && head && last > 0 ? { borders: { bottom: single(look.ink, look.name === 'editorial' ? 6 : 4) } } : {}),
+                margins: { top: this.themed ? 45 : 60, bottom: this.themed ? 45 : 60, left: 100, right: 100 },
                 children: [
-                  new Paragraph({
+                  this.paragraph({
                     alignment: align,
-                    spacing: { after: 0 },
-                    children: cell ? this.inline(cell.children, { ...style, bold: ri === 0 || style.bold }) : [],
+                    spacing: { after: 0, line: 252 },
+                    children: cell
+                      ? this.inline(cell.children, {
+                          ...style,
+                          size: small,
+                          bold: head || style.bold,
+                          ...(head && look.name === 'terminal' ? { color: look.accent } : {}),
+                        })
+                      : [],
                   }),
                 ],
               });
@@ -609,6 +770,7 @@ class Writer {
           }),
       ),
     });
+    return table;
   }
 
   private inline(nodes: PhrasingContent[], style: Style): ParagraphChild[] {
@@ -633,12 +795,12 @@ class Writer {
       case 'subscript':
         return this.inline((n as any).children, { ...style, subScript: true });
       case 'inlineCode':
-        return [new TextRun({ text: n.value, ...runStyle({ ...style, code: true }) })];
+        return [new TextRun({ text: n.value, ...this.runStyle({ ...style, code: true }) })];
       case 'inlineMath': {
         const xml = latexToOmml(n.value, false);
         if (!xml) {
           this.mathFallbacks++;
-          return [new TextRun({ text: n.value, ...runStyle({ ...style, code: true }) })];
+          return [new TextRun({ text: n.value, ...this.runStyle({ ...style, code: true }) })];
         }
         return [omml(xml)];
       }
@@ -650,7 +812,7 @@ class Writer {
           : this.inline(n.children, style);
       case 'image':
         return /^https?:/i.test(n.url)
-          ? [new ExternalHyperlink({ link: n.url, children: [new TextRun({ text: `[Image: ${n.alt || 'image'}]`, style: 'Hyperlink' })] })]
+          ? [new ExternalHyperlink({ link: n.url, children: [new TextRun({ text: `[${n.alt ? this.tr.t('Image: {name}', { name: n.alt }) : this.tr.t('Image')}]`, style: 'Hyperlink' })] })]
           : [new TextRun(n.alt ?? '')];
       case 'footnoteReference':
         return [new TextRun({ text: String(this.footnote(n.identifier)), superScript: true })];
@@ -660,9 +822,24 @@ class Writer {
         return 'children' in n
           ? this.inline((n as any).children, style)
           : 'value' in n
-            ? [new TextRun({ text: String((n as any).value), ...runStyle(style) })]
+            ? [new TextRun({ text: String((n as any).value), ...this.runStyle(style) })]
             : [];
     }
+  }
+
+  private runStyle(s: Style): IRunOptions {
+    return {
+      bold: s.bold,
+      italics: s.italics,
+      strike: s.strike,
+      superScript: s.superScript,
+      subScript: s.subScript,
+      color: s.color,
+      size: s.size,
+      ...(s.code
+        ? { font: MONO, size: Math.round((s.size ?? this.sz(this.look.body)) * 0.86), shading: { type: ShadingType.CLEAR, color: 'auto', fill: this.look.inlineFill } }
+        : {}),
+    };
   }
 
   private footnote(id: string): number {
@@ -671,14 +848,3 @@ class Writer {
   }
 }
 
-function runStyle(s: Style) {
-  return {
-    bold: s.bold,
-    italics: s.italics,
-    strike: s.strike,
-    superScript: s.superScript,
-    subScript: s.subScript,
-    color: s.color,
-    ...(s.code ? { font: MONO, size: 19, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'EFF1F3' } } : {}),
-  };
-}
