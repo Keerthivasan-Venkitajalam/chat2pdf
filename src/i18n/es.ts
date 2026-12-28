@@ -181,7 +181,7 @@ export const es: Dictionary = {
     'Diseño predecible y poco estimulante: colores apagados, sin colores de sintaxis, etiquetas sencillas y separaciones claras.',
   'Preparing the chat for another assistant…': 'Preparando el chat para otro asistente…',
   'Preparing…': 'Preparando…',
-  'Preview of the look and the reading settings': 'Vista previa del aspecto y de los ajustes de lectura',
+  'Preview of the look and the reading settings': 'Vista previa del estilo y de los ajustes de lectura',
   'Privacy policy': 'Política de privacidad',
   'Processed on your device. Your chats never leave it.': 'Se procesa en tu dispositivo. Tus chats nunca salen de él.',
   Questions: 'Preguntas',

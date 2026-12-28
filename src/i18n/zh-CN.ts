@@ -175,7 +175,7 @@ export const zhCN: Dictionary = {
     '可预期、低刺激的版式：柔和的颜色，不做语法着色，标签简单，分隔清晰。',
   'Preparing the chat for another assistant…': '正在为其他助手准备对话…',
   'Preparing…': '正在准备…',
-  'Preview of the look and the reading settings': '外观与阅读设置预览',
+  'Preview of the look and the reading settings': '样式与阅读设置预览',
   'Privacy policy': '隐私政策',
   'Processed on your device. Your chats never leave it.': '在你的设备上处理。你的对话永远不会离开设备。',
   Questions: '问题',

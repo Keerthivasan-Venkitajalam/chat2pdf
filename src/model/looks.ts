@@ -236,7 +236,7 @@ export const THEMES: Record<ThemedLook, ThemeSpec> = {
         page: '#ffffff',
         ink: '#1a1715',
         muted: '#5d5650',
-        faint: '#756d66',
+        faint: '#6c645d',
         border: '#d9d3cc',
         raised: '#f7f4f0',
         inset: '#eee9e3',
@@ -259,7 +259,7 @@ export const THEMES: Record<ThemedLook, ThemeSpec> = {
     },
     syntax: {
       light: syntax({
-        comment: '#746b63 italic',
+        comment: '#6c645d italic',
         string: '#2c6350',
         constant: '#8a5200',
         keyword: '#bf3115',
@@ -303,7 +303,7 @@ export const THEMES: Record<ThemedLook, ThemeSpec> = {
         page: '#ffffff',
         ink: '#1b201d',
         muted: '#56605a',
-        faint: '#6b756f',
+        faint: '#5f6963',
         border: '#c3cbc6',
         raised: '#f3f6f4',
         inset: '#e6ebe8',

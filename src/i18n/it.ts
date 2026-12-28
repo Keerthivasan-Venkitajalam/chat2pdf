@@ -152,9 +152,9 @@ export const it: Dictionary = {
   'One monospace font, titled frames and terminal colours. Try it dark.':
     'Un solo carattere monospazio, riquadri con titolo e colori da terminale. Provalo in scuro.',
   'Open Settings, then Data controls, and choose Export data. OpenAI emails you a link to the ZIP.':
-    'Apri Impostazioni, poi Controlli dati, e scegli Esporta dati. OpenAI ti invia per e-mail un link allo ZIP.',
+    'Apri Impostazioni, poi Controlli dati, e scegli Esporta dati. OpenAI ti invia via email un link allo ZIP.',
   'Open Settings, then Privacy, and choose Export data. Anthropic emails you a link to the ZIP.':
-    'Apri Impostazioni, poi Privacy, e scegli Esporta dati. Anthropic ti invia per e-mail un link allo ZIP.',
+    'Apri Impostazioni, poi Privacy, e scegli Esporta dati. Anthropic ti invia via email un link allo ZIP.',
   'Open a ChatGPT, Claude, Gemini, Perplexity, Grok or DeepSeek conversation, or a Gemini Notebook, to export it.':
     'Apri una conversazione di ChatGPT, Claude, Gemini, Perplexity, Grok o DeepSeek, o un Gemini Notebook, per esportarla.',
   'Open a notebook first.': 'Apri prima un notebook.',
@@ -180,7 +180,7 @@ export const it: Dictionary = {
     'Impaginazione prevedibile e poco stimolante: colori tenui, niente colorazione della sintassi, etichette semplici, separazione chiara.',
   'Preparing the chat for another assistant…': 'Preparazione della chat per un altro assistente…',
   'Preparing…': 'Preparazione…',
-  'Preview of the look and the reading settings': 'Anteprima dell’aspetto e delle impostazioni di lettura',
+  'Preview of the look and the reading settings': 'Anteprima dello stile e delle impostazioni di lettura',
   'Privacy policy': 'Informativa sulla privacy',
   'Processed on your device. Your chats never leave it.': 'Elaborato sul tuo dispositivo. Le tue chat non lo lasciano mai.',
   Questions: 'Domande',
@@ -247,7 +247,7 @@ export const it: Dictionary = {
   'The default layout.': "L'impaginazione predefinita.",
   'The file is read on this computer and never uploaded.': 'Il file viene letto su questo computer e non viene mai caricato.',
   'There are no chats in this file. Choose the ZIP that ChatGPT or Claude emailed you.':
-    'In questo file non ci sono chat. Scegli lo ZIP che ChatGPT o Claude ti ha inviato per e-mail.',
+    'In questo file non ci sono chat. Scegli lo ZIP che ChatGPT o Claude ti ha inviato via email.',
   'These links open the originals.': 'Questi link aprono gli originali.',
   Thinking: 'Ragionamento in corso',
   'This ZIP is protected with a password.': 'Questo ZIP è protetto da password.',

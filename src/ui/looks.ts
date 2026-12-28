@@ -1,7 +1,7 @@
 import './looks.css';
-import { type Look, STUDIO, type StudioPalette, studioApplies, themeFor } from '@/model/looks';
-import { FONTS, normaliseReading, TINTS, wordAnchorRuns } from '@/model/reading';
-import type { ExportOptions } from '@/model/types';
+import { type Look, STUDIO, type StudioPalette, studioApplies, themeFor } from '../model/looks';
+import { FONTS, normaliseReading, TINTS, wordAnchorRuns } from '../model/reading';
+import type { ExportOptions } from '../model/types';
 
 // The looks as small pages to choose from, and one larger sample that follows every setting.
 // The popup and the data export page both use them.

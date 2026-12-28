@@ -179,7 +179,7 @@ export const ru: Dictionary = {
     'Предсказуемая, спокойная вёрстка: приглушённые цвета, без подсветки синтаксиса, простые подписи, чёткое разделение.',
   'Preparing the chat for another assistant…': 'Подготовка чата для другого ассистента…',
   'Preparing…': 'Подготовка…',
-  'Preview of the look and the reading settings': 'Предпросмотр оформления и настроек чтения',
+  'Preview of the look and the reading settings': 'Предпросмотр вида и настроек чтения',
   'Privacy policy': 'Политика конфиденциальности',
   'Processed on your device. Your chats never leave it.': 'Обрабатывается на вашем устройстве. Чаты никогда его не покидают.',
   Questions: 'Вопросы',

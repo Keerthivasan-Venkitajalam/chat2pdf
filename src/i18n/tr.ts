@@ -179,7 +179,7 @@ export const tr: Dictionary = {
     'Öngörülebilir, az uyaranlı düzen: yumuşak renkler, sözdizimi renklendirmesi yok, sade etiketler, net ayrım.',
   'Preparing the chat for another assistant…': 'Sohbet başka bir asistan için hazırlanıyor…',
   'Preparing…': 'Hazırlanıyor…',
-  'Preview of the look and the reading settings': 'Görünümün ve okuma ayarlarının önizlemesi',
+  'Preview of the look and the reading settings': 'Stilin ve okuma ayarlarının önizlemesi',
   'Privacy policy': 'Gizlilik politikası',
   'Processed on your device. Your chats never leave it.': 'Cihazınızda işlenir. Sohbetleriniz cihazdan hiç çıkmaz.',
   Questions: 'Sorular',
