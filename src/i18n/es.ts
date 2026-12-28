@@ -323,7 +323,7 @@ export const es: Dictionary = {
   '{n} of {total} selected': '{n} de {total} seleccionados',
   '{n} password or key hidden': '{n} contraseña o clave oculta',
   '{n} passwords or keys hidden': '{n} contraseñas o claves ocultas',
-  '{n} selected': '{n} seleccionados',
+  '{n} selected': 'selección: {n}',
   '{n} selected; at most {max} at a time': '{n} seleccionados; como máximo {max} a la vez',
   '{site} chats': 'Chats de {site}',
   '{site} conversation': 'Conversación de {site}',

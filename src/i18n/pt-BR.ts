@@ -321,7 +321,7 @@ export const ptBR: Dictionary = {
   '{n} of {total} selected': '{n} de {total} selecionadas',
   '{n} password or key hidden': '{n} senha ou chave ocultada',
   '{n} passwords or keys hidden': '{n} senhas ou chaves ocultadas',
-  '{n} selected': '{n} selecionadas',
+  '{n} selected': 'seleção: {n}',
   '{n} selected; at most {max} at a time': '{n} selecionadas; no máximo {max} por vez',
   '{site} chats': 'Conversas do {site}',
   '{site} conversation': 'Conversa do {site}',

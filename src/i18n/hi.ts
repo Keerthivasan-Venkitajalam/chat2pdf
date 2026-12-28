@@ -317,7 +317,7 @@ export const hi: Dictionary = {
   '{n} of {total} selected': '{total} में से {n} चुने गए',
   '{n} password or key hidden': '{n} पासवर्ड या कुंजी छिपाई गई',
   '{n} passwords or keys hidden': '{n} पासवर्ड या कुंजियाँ छिपाई गईं',
-  '{n} selected': '{n} चुनी गईं',
+  '{n} selected': 'चयन: {n}',
   '{n} selected; at most {max} at a time': '{n} चुने गए; एक बार में अधिकतम {max}',
   '{site} chats': '{site} चैट',
   '{site} conversation': '{site} बातचीत',
