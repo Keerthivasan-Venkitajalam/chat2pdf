@@ -53,13 +53,14 @@
       </div>
 
       <div class="group" data-formats="pdf docx html">
-        <div class="row" title="Studio: the clean, neutral design of OpenCode's Rune toolkit, with monospace labels and its syntax colours.">
-          <span>Look</span>
-          <fieldset class="segmented mini" aria-label="Look">
-            <label><input type="radio" name="look" value="classic" checked /><span>Classic</span></label>
-            <label><input type="radio" name="look" value="studio" /><span>Studio</span></label>
-          </fieldset>
-        </div>
+        <fieldset class="looks" aria-label="Look">
+          <label><input type="radio" name="look" value="classic" checked /><span>Classic</span></label>
+          <label><input type="radio" name="look" value="studio" /><span>Studio</span></label>
+          <label><input type="radio" name="look" value="academic" /><span>Academic</span></label>
+          <label><input type="radio" name="look" value="editorial" /><span>Editorial</span></label>
+          <label><input type="radio" name="look" value="terminal" /><span>Terminal</span></label>
+        </fieldset>
+        <p id="look-help" class="looks-help" aria-live="polite"></p>
         <div class="row" data-formats="pdf html">
           <span>Appearance</span>
           <fieldset class="segmented mini" aria-label="Appearance">
@@ -69,9 +70,10 @@
         </div>
         <div class="row" data-formats="pdf docx">
           <span>Paper</span>
-          <fieldset class="segmented mini" aria-label="Paper size">
+          <fieldset class="segmented mini three" aria-label="Paper size">
             <label><input type="radio" name="paper" value="a4" checked /><span>A4</span></label>
             <label><input type="radio" name="paper" value="us-letter" /><span>Letter</span></label>
+            <label title="Small pages that fill a phone screen, with no zooming."><input type="radio" name="paper" value="phone" /><span>Phone</span></label>
           </fieldset>
         </div>
       </div>
@@ -92,10 +94,7 @@
             </select>
           </label>
 
-          <section id="preview" class="preview" aria-label="Preview of the reading settings">
-            <p class="who">You</p>
-            <p class="body"></p>
-          </section>
+          <section id="preview" class="preview" aria-label="Preview of the look and the reading settings"></section>
 
           <details id="adjust">
             <summary class="row"><span>Customise</span><span class="chev" aria-hidden="true"></span></summary>

@@ -1,5 +1,6 @@
 import { diagramKind } from '../engine/diagram-kind';
-import type { Block, Conversation, ExportOptions, Message } from './types';
+import { type Translator, translator } from '../i18n';
+import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from './types';
 
 /** Applies the user's message choice and include/exclude options. Turns left empty are dropped. */
 export function filterConversation(conv: Conversation, opts: ExportOptions): Conversation {
@@ -17,14 +18,31 @@ export function filterConversation(conv: Conversation, opts: ExportOptions): Con
   return { ...conv, messages, totalMessages: conv.totalMessages ?? conv.messages.length };
 }
 
+const ENGLISH = translator();
+
 /** "All 24 messages", "12 of 24 messages", or a plain count with a warning when the start may be missing. */
-export function messageCount(conv: Pick<Conversation, 'messages' | 'totalMessages' | 'incomplete'>): string {
+export function messageCount(conv: Pick<Conversation, 'messages' | 'totalMessages' | 'incomplete'>, { t }: Translator = ENGLISH): string {
   const n = conv.messages.length;
-  const plural = (k: number) => `${k} message${k === 1 ? '' : 's'}`;
-  if (conv.incomplete) return `${plural(n)} (the chat may be longer)`;
-  if (conv.totalMessages && conv.totalMessages > n) return `${n} of ${plural(conv.totalMessages)}`;
-  return n === 1 ? '1 message' : `All ${n} messages`;
+  const count = n === 1 ? t('1 message') : t('{n} messages', { n });
+  if (conv.incomplete) return t('{count} (the chat may be longer)', { count });
+  if (conv.totalMessages && conv.totalMessages > n) return t('{n} of {total} messages', { n, total: conv.totalMessages });
+  return n === 1 ? count : t('All {n} messages', { n });
 }
+
+/** The facts under a document's title: where the chat is from, its model, how much of it there is, and when. */
+export function coverFacts(conv: Conversation, tr: Translator = ENGLISH, exported = new Date()): string[] {
+  return [
+    SOURCES[conv.source].name,
+    conv.model,
+    messageCount(conv, tr),
+    conv.createdAt && tr.t('Started {date}', { date: formatDate(new Date(conv.createdAt), tr.locale) }),
+    tr.t('Exported {date}', { date: formatDate(exported, tr.locale) }),
+  ].filter((fact): fact is string => !!fact);
+}
+
+/** Who wrote a message, as the document names them. */
+export const speaker = (m: Pick<Message, 'role'>, conv: Pick<Conversation, 'source'>, { t }: Translator = ENGLISH): string =>
+  m.role === 'user' ? t('You') : SOURCES[conv.source].assistant;
 
 /** All human-readable text in a conversation, for script detection. */
 export function conversationText(conv: Conversation): string {
@@ -52,15 +70,18 @@ export function formatBytes(n?: number): string {
   return `${v < 10 && i > 0 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
 }
 
-export function formatTime(iso?: string): string | undefined {
+/** English documents write dates as "21 Dec 2026", which no reader mistakes for another order. */
+const dateLocale = (locale?: string) => (!locale || locale === 'en' ? 'en-GB' : locale);
+
+export function formatTime(iso?: string, locale?: string): string | undefined {
   if (!iso) return undefined;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return undefined;
-  return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(dateLocale(locale), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-export function formatDate(d: Date): string {
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+export function formatDate(d: Date, locale?: string): string {
+  return d.toLocaleDateString(dateLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Safe file name from a chat title. */
@@ -84,19 +105,27 @@ export function hostname(url: string): string {
   }
 }
 
+/** Markdown as plain words: marks and link addresses go, "f(x)" and snake_case stay. */
+function withoutMarkup(md: string): string {
+  return md
+    .replace(/```[\s\S]*?(```|$)/g, ' ')
+    .replace(/!?\[([^\]]*)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*\)/g, '$1')
+    .replace(/^\s*(?:#{1,6}|>+|[-*+]|\|)\s+/gm, '')
+    .replace(/(\*{1,3}|~~|`+)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+    .replace(/(?<!\w)(_{1,3})(?=\S)(.+?)(?<=\S)\1(?!\w)/g, '$2')
+    .replace(/\\([!-/:-@[-`{-~])/g, '$1')
+    .replace(/\s\|\s/g, ' ');
+}
+
 /** A one-line summary of a message, for bookmarks, contents and message pickers. */
-export function messagePreview(m: Message, max = 70): string {
+export function messagePreview(m: Message, max = 70, { t }: Translator = ENGLISH): string {
   for (const b of m.blocks) {
     const text = b.type === 'markdown' || b.type === 'text' ? b.text : b.type === 'document' ? b.title : '';
-    const clean = text
-      .replace(/```[\s\S]*?```/g, ' ')
-      .replace(/[#*_`>|~[\]()$\\]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const clean = (b.type === 'markdown' ? withoutMarkup(text) : text).replace(/\s+/g, ' ').trim();
     if (clean) return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
   }
   const first = m.blocks[0];
-  return first?.type === 'image' ? 'Image' : first?.type === 'attachment' ? first.name : '…';
+  return first?.type === 'image' ? t('Image') : first?.type === 'attachment' ? first.name : '…';
 }
 
 /** The picture drawn for a Mermaid or SVG code block, if any. */
@@ -147,4 +176,31 @@ export function documentLang(conv: Conversation): string {
     }
   }
   return best;
+}
+
+/** A canvas document's text without a leading heading that repeats its title, which most have. */
+export function documentText(b: Extract<Block, { type: 'document' }>): string {
+  const [first, rest] = b.content.trimStart().split(/\n([\s\S]*)/, 2);
+  const heading = /^#{1,3}\s+(.*?)\s*#*\s*$/.exec(first)?.[1];
+  return heading?.toLowerCase() === b.title.trim().toLowerCase() ? (rest ?? '') : b.content;
+}
+
+/** Languages written from right to left, among those documentLang() can tell. */
+export const isRtl = (lang: string): boolean => lang === 'ar' || lang === 'he';
+
+/**
+ * Languages set with a ragged edge: without hyphenation, their long words leave wide holes in
+ * justified lines.
+ */
+export const RAGGED_LANGS = new Set(['ar', 'he', 'hi', 'bn', 'pa', 'gu', 'ta', 'te', 'kn', 'ml', 'th', 'ko']);
+
+/** Length as it looks: characters of East Asian scripts are twice as wide. */
+export const visualLength = (s: string): number =>
+  s.length + (s.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu) ?? []).length;
+
+/** A question of a few lines at most, and nothing but words, which a look may set as a heading. */
+export function isBrief(m: Message): boolean {
+  const texts = m.blocks.flatMap((b) => (b.type === 'text' || b.type === 'markdown' ? [b.text.trim()] : []));
+  if (!texts.length || texts.some((t) => t.split('\n').length > 4 || /^\s*(```|\||[-*+] |\d+[.)] |#|>|\$\$)/m.test(t))) return false;
+  return texts.reduce((n, t) => n + visualLength(t), 0) <= 200;
 }

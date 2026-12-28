@@ -1,12 +1,29 @@
 import type { PhrasingContent, RootContent, Table } from 'mdast';
 import { tex2typst } from 'tex2typst';
-import { nestHeadings, parseMarkdown } from '../../markdown/parse';
-import { diagramAsset, documentLang, formatBytes, formatDate, formatTime, hostname, messageCount, messagePreview } from '../../model/filter';
-import { FONTS, measurePt, TINTS, wordAnchorRuns, type ReadingOptions } from '../../model/reading';
+import { isPullQuote, nestHeadings, parseMarkdown, plainText } from '../../markdown/parse';
+import { type Translator, translator } from '../../i18n';
+import {
+  coverFacts,
+  diagramAsset,
+  documentLang,
+  documentText,
+  formatBytes,
+  formatTime,
+  hostname,
+  isBrief,
+  isRtl,
+  messagePreview,
+  RAGGED_LANGS,
+  speaker,
+  visualLength,
+} from '../../model/filter';
+import { type PageLayout, pageLayout } from '../../model/page';
+import { FONTS, TINTS, wordAnchorRuns, type ReadingOptions } from '../../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../../model/types';
 import { langIcon, siteIcon, userIcon } from '../../brand';
-import { STUDIO, studioApplies } from '../../model/looks';
-import { DARK_TM_THEME, monoTmTheme, studioTmTheme, TEMPLATE } from './template';
+import { STUDIO, STUDIO_SYNTAX, studioApplies, themeFor } from '../../model/looks';
+import { columnWidths } from '../columns';
+import { DARK_TM_THEME, lookTmTheme, monoTmTheme, TEMPLATE } from './template';
 
 /** An image ready to embed: its path in the compiler's virtual file system and pixel size. */
 export interface PreparedImage {
@@ -57,6 +74,11 @@ export function tstr(s: string): string {
 
 const arr = (items: string[]) => (items.length === 1 ? `(${items[0]},)` : `(${items.join(', ')})`);
 const opt = (s: string | undefined | null) => (s ? tstr(s) : 'none');
+const num = (n: number) => Number(n.toFixed(3));
+const colours = (palette: object) =>
+  `(${Object.entries(palette)
+    .map(([k, v]) => `${k}: rgb(${tstr(v)})`)
+    .join(', ')})`;
 
 export function emitTypst(
   conv: Conversation,
@@ -66,18 +88,22 @@ export function emitTypst(
   extraFontFamilies: string[] = [],
 ): Emitted {
   const dark = opts.theme === 'dark';
-  const ink = dark ? (opts.reading.highContrast ? '#ffffff' : '#e6e7eb') : opts.reading.highContrast ? '#000000' : '#1f2328';
-  const e = new Emitter(images, opts.reading.wordAnchors, (lang) => langIcon(lang, dark ? '#c9ccd3' : '#3b3f46', opts.reading.minimal));
+  const theme = themeFor(opts);
+  const layout = pageLayout(opts);
+  const tr = translator(opts.locale);
+  const ink = theme?.palette.ink ?? (dark ? (opts.reading.highContrast ? '#ffffff' : '#e6e7eb') : opts.reading.highContrast ? '#000000' : '#1f2328');
+  const e = new Emitter(images, layout, tr, opts.reading.wordAnchors, (lang) => langIcon(lang, dark ? '#c9ccd3' : '#3b3f46', opts.reading.minimal));
   if (opts.renderDiagrams) e.diagramFor = (lang, code) => diagramAsset(conv, lang, code)?.id;
   const main: string[] = ['#import "/template.typ": *', '#import "/frags.typ": *', '#show: doc', ''];
   const messageLines: Array<[number, number]> = [];
 
   let questions = 0;
   conv.messages.forEach((m, i) => {
+    const question = m.role === 'user' ? ++questions : undefined;
     // "New page for each question": every question after the first starts a page.
-    if (opts.pageBreaks && m.role === 'user' && questions++ > 0) main.push('#pagebreak(weak: true)');
+    if (opts.pageBreaks && question && question > 1) main.push('#pagebreak(weak: true)');
     const start = main.length;
-    main.push(...e.turn(m, conv, opts, heal.plainMessages.has(i)).split('\n'));
+    main.push(...e.turn(m, conv, opts, heal.plainMessages.has(i), question).split('\n'));
     messageLines.push([start, main.length - 1]);
     main.push('');
   });
@@ -85,36 +111,48 @@ export function emitTypst(
   const fragLine0 = 1;
   const frags = ['#import "/template.typ": *', ...e.frags.map((f, i) => `#let f${i} = ${heal.badFrags.has(i) ? f.fallback : f.expr}`)];
 
-  const exported = new Date();
   const site = SOURCES[conv.source];
-  const meta = [
-    site.name,
-    conv.model,
-    messageCount(conv),
-    conv.createdAt && `Started ${formatDate(new Date(conv.createdAt))}`,
-    `Exported ${formatDate(exported)}`,
-  ]
-    .filter(Boolean)
-    // Lines break between the facts, never inside one ("Exported 21 / Dec 2026").
-    .map((fact) => String(fact).replace(/ /g, '\u00a0'))
-    .join('  ·  ');
+  // Lines break between the facts, never inside one ("Exported 21 / Dec 2026").
+  const facts = coverFacts(conv, tr).map((fact) => fact.replace(/ /g, '\u00a0'));
   const title = conv.title.replace(/\s+/g, ' ').trim();
+  const lang = documentLang(conv);
+  const reading = FONTS[opts.reading.font].family;
+  const fonts = theme?.ownFonts
+    ? theme.fonts
+    : {
+        text: reading,
+        // Inter Tight is the display cut of Inter; Studio keeps Inter, as Rune does.
+        display: opts.reading.font === 'inter' && !studioApplies(opts) ? 'Inter Tight' : reading,
+        label: reading,
+        math: theme?.serif ? theme.fonts.math : 'New Computer Modern Math',
+      };
+  const syntax = theme ? theme.syntax : studioApplies(opts) ? STUDIO_SYNTAX[opts.theme] : undefined;
   const config = `#let cfg = (
   theme: ${tstr(opts.theme)},
-  paper: ${tstr(opts.paper)},
+  look: ${tstr(theme?.look ?? (studioApplies(opts) ? 'studio' : 'classic'))},
   title: ${tstr(title)},
-  title-short: ${tstr(title.length > 80 ? `${title.slice(0, 79)}…` : title)},
+  title-short: ${tstr(shorten(title, Math.min(80, Math.floor(((layout.width - layout.start - layout.end) * (theme?.look === 'terminal' ? 0.6 : 0.7)) / (layout.size * 0.8 * Math.max(0.5, layout.charWidth))))))},
   source-label: ${tstr(site.name)},
-  accent: rgb(${tstr(opts.theme === 'dark' ? site.accentDark : site.accent)}),
-  meta: ${tstr(meta)},
+  accent: rgb(${tstr(dark ? site.accentDark : site.accent)}),
+  facts: ${arr(facts.map(tstr))},
+  model-facts: ${conv.model ? 1 : 0},
   url: ${opt(conv.url)},
+  url-pieces: ${conv.url ? arr(softBreaks(conv.url, 20).map(tstr)) : '()'},
+  labels: (questions: ${tstr(tr.t('Questions'))}, sources: ${tstr(tr.t('Sources'))}, reasoning: ${tstr(tr.t('Reasoning'))}, you: ${tstr(tr.t('You'))}),
   site-icon: "/icons/site.svg",
   user-icon: "/icons/user.svg",
-  lang: ${tstr(documentLang(conv))},
-  contents: ${opts.contents && conv.messages.filter((m) => m.role === 'user').length > 1},
+  lang: ${tstr(lang)},
+  rtl: ${isRtl(lang)},
+  rtl-labels: ${isRtl(tr.locale)},
+  contents: ${opts.contents && questions > 1},
   extra-fonts: ${extraFontFamilies.length ? arr(extraFontFamilies.map(tstr)) : '()'},
-  reading: ${readingConfig(opts.reading, opts)},
-  studio: ${studioConfig(opts)},
+  fonts: (text: ${tstr(fonts.text)}, display: ${tstr(fonts.display)}, label: ${tstr(fonts.label)}, math: ${tstr(fonts.math)}, own: ${theme ? theme.ownFonts : opts.reading.font === 'inter'}),
+  page: (${(['width', 'height', 'start', 'end', 'top', 'bottom', 'aside'] as const).map((k) => `${k}: ${num(layout[k])}pt`).join(', ')}, gutter: ${GUTTER}pt),
+  justify: ${!!theme?.justify && !RAGGED_LANGS.has(lang)},
+  reading: ${readingConfig(opts.reading, layout)},
+  studio: ${studioApplies(opts) ? colours(STUDIO[opts.theme]) : 'none'},
+  palette: ${theme ? colours(theme.palette) : 'none'},
+  syntax: ${!!syntax},
 )
 `;
 
@@ -122,7 +160,7 @@ export function emitTypst(
   const binaries: Record<string, Uint8Array> = {
     '/themes/dark.tmTheme': enc.encode(DARK_TM_THEME),
     '/themes/mono.tmTheme': enc.encode(monoTmTheme(opts.theme === 'dark')),
-    '/themes/studio.tmTheme': enc.encode(studioTmTheme(opts.theme === 'dark')),
+    '/themes/look.tmTheme': enc.encode(lookTmTheme(theme?.palette ?? STUDIO[opts.theme], syntax ?? [])),
     '/icons/site.svg': enc.encode(siteIcon(conv.source, ink)),
     '/icons/user.svg': enc.encode(userIcon(opts.reading.minimal ? ink : dark ? '#7ea8ff' : '#2f6fdf')),
     ...Object.fromEntries(Object.entries(e.icons).map(([slug, svg]) => [`/icons/lang-${slug}.svg`, enc.encode(svg)])),
@@ -141,41 +179,45 @@ export function emitTypst(
   };
 }
 
-/** The Studio palette as a Typst dictionary, or none for the classic look. */
-function studioConfig(opts: ExportOptions): string {
-  if (!studioApplies(opts)) return 'none';
-  const p = STUDIO[opts.theme === 'dark' ? 'dark' : 'light'];
-  return `(${Object.entries(p)
-    .map(([k, v]) => `${k}: rgb(${tstr(v)})`)
-    .join(', ')})`;
-}
-
-/** Body size in points at 100% for each font (OpenDyslexic's letters run large). */
-const BASE_PT: Record<ReadingOptions['font'], number> = { inter: 10.2, libertinus: 11, lexend: 10.2, atkinson: 10.6, opendyslexic: 9.6 };
-const PAGE_WIDTH_PT = { a4: 595.28, 'us-letter': 612 };
-const DEFAULT_MARGIN_PT = 56.69; // 2 cm
-
 /** Reading-comfort settings as a Typst dictionary (see src/model/reading.ts for the rationale). */
-function readingConfig(r: ReadingOptions, opts: ExportOptions): string {
-  const sizePt = BASE_PT[r.font] * r.size;
-  const measure = measurePt(r, sizePt, PAGE_WIDTH_PT[opts.paper], DEFAULT_MARGIN_PT);
-  const marginX = measure === null ? DEFAULT_MARGIN_PT : (PAGE_WIDTH_PT[opts.paper] - measure) / 2;
-  const num = (n: number) => Number(n.toFixed(3));
+function readingConfig(r: ReadingOptions, layout: PageLayout): string {
   return `(
-    family: ${tstr(FONTS[r.font].family)},
-    size: ${num(sizePt)}pt,
-    // Typst's leading is the gap between lines; ~0.72em of a line is the letters themselves.
-    leading: ${num(Math.max(0.3, r.lineHeight - 0.72))}em,
+    size: ${num(layout.size)}pt,
+    cap: ${layout.cap}em,
+    code-inline: ${layout.codeInline},
+    code-block: ${layout.codeBlock},
+    // Typst's leading is the gap between lines; the rest of a line is the letters themselves.
+    leading: ${num(Math.max(0.3, layout.lineHeight - layout.cap))}em,
     par-spacing: ${num(Math.max(0.9, 1.05 + (r.lineHeight - 1.45) * 2))}em,
     tracking: ${num(r.letterSpacing)}em,
     spacing: ${Math.round(r.wordSpacing)}%,
     page-fill: rgb(${tstr(TINTS[r.tint].hex)}),
-    margin-x: ${num(marginX)}pt,
     bold-emph: ${r.boldEmphasis},
     high-contrast: ${r.highContrast},
     minimal: ${r.minimal},
     separate-turns: ${r.separateTurns},
   )`;
+}
+
+/**
+ * A long word, path or key in pieces, so a line can end between them: after punctuation where
+ * there is some, else every few characters. Shorter words come back whole.
+ */
+export function softBreaks(s: string, longest: number): string[] {
+  if (!new RegExp(`[^\\s\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}]{${longest + 1}}`, 'u').test(s)) return [s];
+  const out: string[] = [];
+  // Words and the spaces around them stay together; only the long ones are taken apart.
+  for (const word of s.split(/(?<=\s)(?=\S)/)) {
+    if ([...word].length <= longest) {
+      if (out.length) out[out.length - 1] += word;
+      else out.push(word);
+      continue;
+    }
+    const parts = word.match(/[^/\\._?&=:,;|+\s-]{1,10}[/\\._?&=:,;|+\s-]*|[/\\._?&=:,;|+\s-]+/gu) ?? [word];
+    if (out.length) out[out.length - 1] += parts.shift() ?? '';
+    out.push(...parts);
+  }
+  return out;
 }
 
 class Emitter {
@@ -187,31 +229,86 @@ class Emitter {
   /** Language logos used so far: slug → SVG. */
   icons: Record<string, string> = {};
 
+  /** Longest word that fits where text is being set; shorter in table cells. */
+  private longest: number;
+  /** Characters of code that fit on a line. */
+  private codeColumns: number;
+  /** Code of up to this many lines stays on one page (a fifth of its height). */
+  private keepLines: number;
+
+  private size: number;
+  private width: number;
+  /** The column of names, which wide tables may use as well. */
+  private margin: number;
+  /** Average width of a character in em. */
+  private charWidth: number;
+
   constructor(
     private images: Record<string, PreparedImage>,
+    layout: PageLayout,
+    private tr: Translator = translator(),
     private anchors = false,
     private iconFor: (lang: string) => { slug: string; name: string; svg: string } | undefined = () => undefined,
-  ) {}
-
-  /** Prose as a Typst expression: a plain string, or with word anchors bolded. */
-  private prose(s: string): string {
-    if (!this.anchors) return tstr(s);
-    const runs = wordAnchorRuns(s);
-    if (runs.length === 1 && !runs[0].anchor) return tstr(s);
-    return `{${runs.map((r) => (r.anchor ? `strong(${tstr(r.text)})` : tstr(r.text))).join('; ')}}`;
+  ) {
+    const width = layout.width - layout.start - layout.end;
+    this.width = width;
+    this.size = layout.size;
+    this.margin = layout.aside ? layout.aside + GUTTER : 0;
+    this.charWidth = layout.charWidth;
+    this.longest = Math.max(12, Math.min(40, Math.floor((width / layout.size) * 0.9)));
+    // JetBrains Mono is 0.6 em wide, and the block around the code has edges.
+    this.keepLines = Math.floor(layout.height / 5 / (layout.size * layout.codeBlock * 1.33));
+    this.codeColumns = Math.floor((width - 24) / (layout.size * layout.codeBlock * 0.6));
   }
 
-  turn(m: Message, conv: Conversation, opts: ExportOptions, plain: boolean): string {
+  /** Prose as a Typst expression: a plain string, or with word anchors bolded and long words breakable. */
+  private prose(s: string): string {
+    const text = (part: string) => {
+      const pieces = softBreaks(part, this.longest);
+      return pieces.length === 1 ? tstr(part) : `pieces(${pieces.map(tstr).join(', ')})`;
+    };
+    if (!this.anchors) return text(s);
+    const runs = wordAnchorRuns(s);
+    if (runs.length === 1 && !runs[0].anchor) return text(s);
+    return `{${runs.map((r) => (r.anchor ? `strong(${tstr(r.text)})` : text(r.text))).join('; ')}}`;
+  }
+
+  turn(m: Message, conv: Conversation, opts: ExportOptions, plain: boolean, question?: number): string {
     const user = m.role === 'user';
-    const label = user ? 'You' : SOURCES[conv.source].assistant;
+    const label = speaker(m, conv, this.tr);
     const model = !user && m.model && m.model !== conv.model ? m.model : undefined;
-    const time = opts.includeTimestamps ? formatTime(m.createdAt) : undefined;
-    const body = m.blocks.map((b) => (plain ? this.plainBlock(b) : this.block(b))).join('\n');
+    const time = opts.includeTimestamps ? formatTime(m.createdAt, this.tr.locale) : undefined;
+    const brief = user && !plain && isBrief(m);
+    const body = m.blocks
+      .map((b) => {
+        const drawn = plain ? this.plainBlock(b) : this.block(b);
+        return brief && (b.type === 'text' || b.type === 'markdown') ? `brief-question({\n${drawn}\n})` : drawn;
+      })
+      .join('\n');
     return [
-      `#turn(role: ${tstr(m.role)}, label: ${tstr(label)}, bookmark: ${tstr(`${label}: ${messagePreview(m)}`)}, time: ${opt(time)}, model: ${opt(model)}, {`,
+      `#turn(role: ${tstr(m.role)}, label: ${tstr(label)}, bookmark: ${tstr(`${label}: ${messagePreview(m, 70, this.tr)}`)}, time: ${opt(time)}, model: ${opt(model)}, n: ${question ?? 'none'}, clear: ${this.opensWide(m)}, {`,
       body || '""',
       '})',
     ].join('\n');
+  }
+
+  /** Whether a message opens with something that may use the margin its name stands in. */
+  private opensWide(m: Message): boolean {
+    const first = m.blocks[0];
+    if (first?.type === 'code') return this.wraps(first.code);
+    if (first?.type === 'output') return this.wraps(first.text);
+    const text = first?.type === 'markdown' ? first.text.trimStart() : '';
+    if (/^(```|~~~)/.test(text)) return this.wraps(text.split(/\n(?:```|~~~)/)[0]);
+    return text.startsWith('|') && (text.split('\n')[0].match(/\|/g) ?? []).length > DENSE_COLUMNS;
+  }
+
+  /** How a block of code sits on the page: long lines wrap with an indent, a short block is not split. */
+  private fit(code: string): string {
+    return `${this.wraps(code) ? ', wraps: true' : ''}${code.split('\n').length <= this.keepLines ? ', keep: true' : ''}`;
+  }
+
+  private wraps(code: string): boolean {
+    return code.split('\n').some((line) => visualLength(line) > this.codeColumns);
   }
 
   private block(b: Block): string {
@@ -219,22 +316,28 @@ class Emitter {
       case 'markdown':
         return this.markdown(b.text);
       case 'text':
-        return this.anchors
-          ? `plain-lines(${b.text
+        // An empty line starts a paragraph, with the space every other paragraph has.
+        return b.text
+          .trim()
+          .split(/\n[ \t]*\n\s*/)
+          .map((paragraph) => {
+            const lines = `plain-lines(${paragraph
               .split('\n')
               .map((l) => this.prose(l))
-              .join(', ')})`
-          : `plain-text(${tstr(b.text)})`;
+              .join(', ')})`;
+            return this.isRagged(paragraph) ? `ragged(${lines})` : lines;
+          })
+          .join('\n');
       case 'code':
         return this.code(b.language, b.code, b.title);
       case 'output':
-        return `output-block(${opt(b.title)}, ${tstr(b.text)})`;
+        return `output-block(${opt(b.title && this.tr.tm(b.title))}, ${tstr(b.text)}${this.fit(b.text)})`;
       case 'image': {
         const img = this.images[b.assetId];
-        if (!img) return `missing-image(${tstr(b.alt || 'image')})`;
+        if (!img) return `missing-image(${tstr(this.missing(b.alt))})`;
         const f = this.frag(
-          `(..args) => image(${tstr(img.path)}, alt: ${tstr(b.alt || 'image')}, ..args)`,
-          `(..args) => missing-image(${tstr(b.alt || 'image')})`,
+          `(..args) => image(${tstr(img.path)}, alt: ${tstr(b.alt || this.tr.t('Image'))}, ..args)`,
+          `(..args) => missing-image(${tstr(this.missing(b.alt))})`,
         );
         // A display width from the chat (logos) scales the picture down, keeping its shape.
         const w = b.width && img.width ? Math.min(b.width, img.width) : img.width;
@@ -245,19 +348,20 @@ class Emitter {
       case 'attachment':
         return `attachment(${tstr(b.name)}, ${tstr([b.mimeType && friendlyType(b.mimeType), formatBytes(b.size)].filter(Boolean).join(' · '))})`;
       case 'reasoning':
-        return `reasoning-block(${opt(b.title)}, {\n${this.markdown(b.text)}\n})`;
+        return `reasoning-block(${opt(b.title && this.tr.tm(b.title))}, {\n${this.markdown(b.text)}\n})`;
       case 'document': {
-        // Canvas documents usually repeat their name as a leading heading.
-        const content = b.content.replace(new RegExp(`^\\s*#{1,3}\\s+${escapeRegex(b.title.trim())}\\s*\\n`, 'i'), '');
-        const body = b.language ? this.code(b.language, b.content) : this.markdown(content);
-        return `document-block(${tstr(b.title)}, {\n${body}\n})`;
+        const body = b.language ? this.code(b.language, b.content) : this.markdown(documentText(b));
+        return `document-block(${tstr(this.tr.tm(b.title))}, {\n${body}\n})`;
       }
       case 'sources':
         return `sources-list(${arr(b.items.map((s) => `(${tstr(s.title)}, ${tstr(s.url)}, ${tstr(hostname(s.url))})`))})`;
       case 'notice':
-        return `notice(${tstr(b.text)})`;
+        return `notice(${tstr(this.tr.tm(b.text))})`;
     }
   }
+
+  private missing = (alt?: string) => this.tr.t('Image not available: {name}', { name: alt || this.tr.t('Image') });
+  private imageNote = (alt?: string | null) => `[${alt ? this.tr.t('Image: {name}', { name: alt }) : this.tr.t('Image')}]`;
 
   /** Fallback rendering used when a message keeps failing to compile. */
   private plainBlock(b: Block): string {
@@ -269,7 +373,7 @@ class Emitter {
       case 'document':
         return `plain-text(${tstr(`${b.title}\n\n${b.content}`)})`;
       case 'image':
-        return `notice(${tstr(`[Image: ${b.alt || 'image'}]`)})`;
+        return `notice(${tstr(this.imageNote(b.alt))})`;
       default:
         return this.block(b);
     }
@@ -280,11 +384,11 @@ class Emitter {
     const icon = this.iconFor(lang);
     if (icon) this.icons[icon.slug] = icon.svg;
     const named = icon ? `, name: ${tstr(icon.name)}, icon: ${tstr(`/icons/lang-${icon.slug}.svg`)}` : '';
-    const source = `codeblock(${tstr(lang)}, ${tstr(code)}, title: ${opt(title)}${named})`;
+    const source = `codeblock(${tstr(lang)}, ${tstr(code)}, title: ${opt(title && this.tr.tm(title))}${named}${this.fit(code)})`;
     const id = this.diagramFor?.(lang, code);
     const img = id ? this.images[id] : undefined;
     if (!img) return source;
-    const f = this.frag(`(..args) => image(${tstr(img.path)}, alt: "Diagram", ..args)`, `(..args) => ${source}`);
+    const f = this.frag(`(..args) => image(${tstr(img.path)}, alt: ${tstr(this.tr.t('Diagram'))}, ..args)`, `(..args) => ${source}`);
     return `img-block(${f}, ${img.width ?? 'none'}, ${img.height ?? 'none'}, fill: white)`;
   }
 
@@ -313,19 +417,28 @@ class Emitter {
 
   private blocks(nodes: RootContent[], tight: boolean): string {
     return nodes
-      .map((n) => this.mdBlock(n, tight))
+      .map((n, i) => this.mdBlock(n, tight, nodes[i + 1]))
       .filter(Boolean)
       .join('\n');
   }
 
-  private mdBlock(n: RootContent, tight: boolean): string {
+  /** Whether some word is too long for one line, so stretching the lines around it would leave holes. */
+  private isRagged(text: string): boolean {
+    return softBreaks(text, this.longest).length > 1;
+  }
+
+  private mdBlock(n: RootContent, tight: boolean, next?: RootContent): string {
     switch (n.type) {
       case 'paragraph': {
-        if (tight) return `{\n${this.inline(n.children)}\n}`;
-        const body = `{\n${this.inline(n.children)}\nparbreak()\n}`;
-        // A short line that opens in bold is a title: it stays with what it introduces.
-        const lead = n.children[0]?.type === 'strong' && JSON.stringify(n.children).length < 600 && !n.children.some((c) => c.type === 'break');
-        return lead ? `md-lead(${body})` : body;
+        const ragged = this.isRagged(plainText(n));
+        const inline = `{\n${this.inline(n.children)}\n${tight ? '' : 'parbreak()\n'}}`;
+        const body = ragged ? `ragged(${inline})` : inline;
+        if (tight) return body;
+        // A short line that opens in bold is a title, and one that ends in a colon announces a table,
+        // a list or code: it stays with what it introduces.
+        const short = plainText(n).length < 300 && !n.children.some((c) => c.type === 'break');
+        const announces = !!next && next.type !== 'paragraph' && next.type !== 'thematicBreak' && /[:：]\s*$/.test(plainText(n));
+        return short && (n.children[0]?.type === 'strong' || announces) ? `md-lead(${body})` : body;
       }
       case 'heading':
         return `md-heading(${Math.min(n.depth + 1, 6)}, {\n${this.inline(n.children)}\n})`;
@@ -334,7 +447,7 @@ class Emitter {
       case 'math':
         return `math-block(${this.mathFrag(n.value, true)})`;
       case 'blockquote':
-        return `md-quote({\n${this.blocks(n.children, false) || '""'}\n})`;
+        return `md-quote({\n${this.blocks(n.children, false) || '""'}\n}${isPullQuote(n) ? ', brief: true' : ''})`;
       case 'list': {
         const tightList = n.spread !== true && !n.children.some((c) => c.spread);
         const items = n.children.map((item) => {
@@ -363,15 +476,37 @@ class Emitter {
 
   private table(t: Table): string {
     const cols = Math.max(1, ...t.children.map((r) => r.children.length));
-    const aligns = Array.from({ length: cols }, (_, i) => t.align?.[i] ?? 'left');
+    const aligns = Array.from({ length: cols }, (_, i) => t.align?.[i] ?? 'auto');
+    const dense = cols > DENSE_COLUMNS;
+    const cells = t.children.map((r) => Array.from({ length: cols }, (_, i) => (r.children[i] ? plainText(r.children[i]) : '')));
+    const outside = this.longest;
+    const room = (this.width + (dense ? this.margin : 0)) / (this.size * (dense ? 0.8 : 0.9) * this.charWidth) - cols * CELL_EDGES;
+    const { widths, tight } = columnWidths(cells, room);
+    const [head, ...body] = t.children;
+    if (tight && head && body.length) {
+      this.longest = Math.floor(outside * 0.6);
+      const record = (r: Table['children'][number]) =>
+        arr(Array.from({ length: cols }, (_, i) => (r.children[i]?.children.length ? `{\n${this.inline(r.children[i].children)}\n}` : '""')));
+      const records = `md-records(${record(head)}, ${arr(body.map(record))})`;
+      this.longest = outside;
+      return records;
+    }
     const row = (r: Table['children'][number]) =>
       Array.from({ length: cols }, (_, i) => {
         const cell = r.children[i];
-        return cell ? `{\n${this.inline(cell.children)}\n}` : '""';
+        if (!cell) return '""';
+        if (widths) this.longest = Math.max(4, Math.floor(widths[i]));
+        return `{\n${this.inline(cell.children)}\n}`;
       });
-    const [head, ...body] = t.children;
-    if (!head) return '';
-    return `md-table(${arr(aligns)}, ${arr(row(head))}, ${body.length ? arr(body.map((r) => arr(row(r)))) : '()'})`;
+    const options = [
+      widths ? `, columns: (${widths.map((w) => `${num(w + CELL_EDGES)}fr`).join(', ')}${cols === 1 ? ',' : ''})` : '',
+      dense ? ', dense: true' : '',
+      // Rows stay in one piece unless one is long enough to need a page of its own.
+      cells.some((r) => r.some((c) => c.length > 700)) ? ', split: true' : '',
+    ].join('');
+    const out = head ? `md-table(${arr(aligns)}, ${arr(row(head))}, ${body.length ? arr(body.map((r) => arr(row(r)))) : '()'}${options})` : '';
+    this.longest = outside;
+    return out;
   }
 
   private inline(nodes: PhrasingContent[]): string {
@@ -400,7 +535,8 @@ class Emitter {
       case 'subscript':
         return `sub({\n${this.inline((n as any).children)}\n})`;
       case 'inlineCode':
-        return `icode(${tstr(n.value)})`;
+        // Short code stays whole; a long path or command runs on to the next line.
+        return visualLength(n.value) <= this.longest ? `icode(${tstr(n.value)})` : `icode-long(${softBreaks(n.value, 12).map(tstr).join(', ')})`;
       case 'inlineMath':
         return this.mathFrag(n.value, false);
       case 'break':
@@ -412,7 +548,7 @@ class Emitter {
       case 'linkReference':
         return this.inline(n.children);
       case 'image':
-        return safeUrl(n.url) ? `md-image-link(${tstr(n.url)}, ${tstr(n.alt || 'image')})` : tstr(n.alt ?? '');
+        return safeUrl(n.url) ? `md-image-link(${tstr(n.url)}, ${tstr(this.imageNote(n.alt))})` : tstr(n.alt ?? '');
       case 'imageReference':
         return tstr(n.alt ?? '');
       case 'footnoteReference':
@@ -430,9 +566,22 @@ class Emitter {
   }
 }
 
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A running title that stays on one line. */
+function shorten(title: string, max: number): string {
+  if (visualLength(title) <= max) return title;
+  const chars = [...title];
+  while (visualLength(chars.join('')) >= max) chars.pop();
+  return `${chars.join('').trimEnd()}…`;
 }
+
+/** Space between the column of names and the text (Editorial), in points. */
+const GUTTER = 14;
+
+/** Space at both sides of a table cell, in characters. */
+const CELL_EDGES = 2.6;
+
+/** Tables with more columns than this are set smaller, and may use the margin. */
+const DENSE_COLUMNS = 5;
 
 function safeUrl(url: string): boolean {
   return /^(https?:|mailto:)/i.test(url);

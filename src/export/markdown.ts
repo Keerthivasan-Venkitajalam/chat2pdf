@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
+import { type Translator, translator } from '../i18n';
 import { fenceFor } from '../markdown/fences';
 import { formatBytes, formatTime } from '../model/filter';
 import { SOURCES, type Block, type Conversation, type ExportOptions } from '../model/types';
@@ -12,6 +13,7 @@ export interface MarkdownResult {
 }
 
 export async function renderMarkdown(conv: Conversation, opts: ExportOptions): Promise<MarkdownResult> {
+  const tr = translator(opts.locale);
   const assetPaths = await bundleAssets(conv);
   const out: string[] = [];
   const yaml = (s: string) => JSON.stringify(s);
@@ -23,10 +25,10 @@ export async function renderMarkdown(conv: Conversation, opts: ExportOptions): P
   out.push(`tags: [ai-chat, ${conv.source}]`, `exported: ${new Date().toISOString()}`, '---', '', `# ${conv.title}`, '');
 
   for (const m of conv.messages) {
-    const who = m.role === 'user' ? 'You' : SOURCES[conv.source].assistant;
-    const time = opts.includeTimestamps ? formatTime(m.createdAt) : undefined;
+    const who = m.role === 'user' ? tr.t('You') : SOURCES[conv.source].assistant;
+    const time = opts.includeTimestamps ? formatTime(m.createdAt, tr.locale) : undefined;
     out.push(`## ${who}${time ? ` · ${time}` : ''}`, '');
-    for (const b of m.blocks) out.push(block(b, assetPaths.paths), '');
+    for (const b of m.blocks) out.push(block(b, assetPaths.paths, tr), '');
   }
 
   const md = `${out
@@ -40,7 +42,7 @@ export async function renderMarkdown(conv: Conversation, opts: ExportOptions): P
   return { ext: 'zip', mimeType: 'application/zip', bytes: zip };
 }
 
-function block(b: Block, paths: Record<string, string>): string {
+function block(b: Block, paths: Record<string, string>, { t, tm }: Translator): string {
   switch (b.type) {
     case 'markdown':
       return b.text.trim();
@@ -53,30 +55,30 @@ function block(b: Block, paths: Record<string, string>): string {
         .join('  \n');
     case 'code': {
       const f = fenceFor(b.code);
-      return `${b.title ? `*${b.title}*\n\n` : ''}${f}${b.language}\n${b.code.replace(/\n$/, '')}\n${f}`;
+      return `${b.title ? `*${tm(b.title)}*\n\n` : ''}${f}${b.language}\n${b.code.replace(/\n$/, '')}\n${f}`;
     }
     case 'output': {
       const f = fenceFor(b.text);
-      return `${b.title ? `*${b.title}*\n\n` : ''}${f}text\n${b.text.replace(/\n$/, '')}\n${f}`;
+      return `${b.title ? `*${tm(b.title)}*\n\n` : ''}${f}text\n${b.text.replace(/\n$/, '')}\n${f}`;
     }
     case 'image': {
       const path = paths[b.assetId];
-      const alt = (b.alt || 'image').replace(/[[\]\n]/g, ' ').trim();
-      return path ? `![${alt}](${path})${b.caption ? `\n\n*${b.caption}*` : ''}` : `*[Image not available: ${alt}]*`;
+      const alt = (b.alt || t('Image')).replace(/[[\]\n]/g, ' ').trim();
+      return path ? `![${alt}](${path})${b.caption ? `\n\n*${b.caption}*` : ''}` : `*[${t('Image not available: {name}', { name: alt })}]*`;
     }
     case 'attachment':
       return `📎 **${b.name}**${b.size ? ` (${formatBytes(b.size)})` : ''}`;
     case 'reasoning':
-      return `<details>\n<summary>${escapeHtml(b.title ?? 'Reasoning')}</summary>\n\n${b.text.trim()}\n\n</details>`;
+      return `<details>\n<summary>${escapeHtml(b.title ? tm(b.title) : t('Reasoning'))}</summary>\n\n${b.text.trim()}\n\n</details>`;
     case 'document': {
       if (!b.language) return `### ${b.title}\n\n${b.content.trim()}`;
       const f = fenceFor(b.content);
       return `### ${b.title}\n\n${f}${b.language}\n${b.content.replace(/\n$/, '')}\n${f}`;
     }
     case 'sources':
-      return ['**Sources**', '', ...b.items.map((s, i) => `${i + 1}. [${s.title.replace(/[[\]]/g, '')}](${s.url})`)].join('\n');
+      return [`**${t('Sources')}**`, '', ...b.items.map((s, i) => `${i + 1}. [${s.title.replace(/[[\]]/g, '')}](${s.url})`)].join('\n');
     case 'notice':
-      return `> *${b.text}*`;
+      return `> *${tm(b.text)}*`;
   }
 }
 

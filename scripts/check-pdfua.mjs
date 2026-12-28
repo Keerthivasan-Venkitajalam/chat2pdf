@@ -58,7 +58,16 @@ console.log('Typesetting the test documents…');
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const tests = spawnSync(
   npx,
-  ['vitest', 'run', 'tests/render.test.ts', 'tests/formats.test.ts', 'tests/sites.test.ts', 'tests/sites2.test.ts', 'tests/reading.test.ts'],
+  [
+    'vitest',
+    'run',
+    'tests/render.test.ts',
+    'tests/formats.test.ts',
+    'tests/sites.test.ts',
+    'tests/sites2.test.ts',
+    'tests/reading.test.ts',
+    'tests/looks.test.ts',
+  ],
   {
     cwd: root,
     stdio: 'inherit',

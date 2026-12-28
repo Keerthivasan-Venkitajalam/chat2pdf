@@ -7,10 +7,11 @@ import { renderHtml } from '../export/html';
 import { renderMarkdown } from '../export/markdown';
 import { conversationText, fileNameFor, filterConversation } from '../model/filter';
 import { redactConversation } from '../model/redact';
+import { themeFor } from '../model/looks';
 import { FONTS } from '../model/reading';
 import type { Conversation, ExportOptions } from '../model/types';
 import { drawDiagrams } from './diagrams';
-import { browserFontCache, BUNDLED_FONTS, loadScriptFonts, WEB_FONTS } from './fonts';
+import { browserFontCache, BUNDLED_FONTS, LOOK_FONTS, labelLocale, loadScriptFonts, WEB_FONTS } from './fonts';
 import { convertToPng, rasteriseSvg } from './images';
 import { renderPdf, type TypstCompilerLike } from './pdf';
 
@@ -31,17 +32,11 @@ let bundled: Promise<Uint8Array[]> | undefined;
 let current: { key: string; compiler: Promise<TypstCompiler> } | undefined;
 
 function bundledFonts(): Promise<Uint8Array[]> {
-  bundled ??= Promise.all(
-    BUNDLED_FONTS.map(async (name) => {
-      const res = await fetch(assetUrl(`/fonts/${name}`));
-      if (!res.ok) throw new Error(`Missing bundled font ${name}`);
-      return new Uint8Array(await res.arrayBuffer());
-    }),
-  );
+  bundled ??= Promise.all(BUNDLED_FONTS.map(loadFont));
   return bundled;
 }
 
-/** One compiler per font set; recreated only when a chat needs different script fonts. */
+/** One compiler per font set; recreated only when a chat or its look needs different fonts. */
 async function compilerFor(extraFonts: Uint8Array[], key: string): Promise<TypstCompilerLike> {
   if (current?.key !== key) {
     const previous = current;
@@ -108,27 +103,30 @@ export async function runExport(conv: Conversation, options: ExportOptions, onPr
     const files = FONTS[options.reading.font].files;
     const reading =
       options.reading.font === 'inter' ? undefined : { regular: await loadFont(files.regular), bold: files.bold ? await loadFont(files.bold) : undefined };
-    const web = await Promise.all(WEB_FONTS.map(async (f) => ({ ...f, data: await loadFont(`web/${f.file}`) })));
+    const web = await Promise.all(WEB_FONTS[options.look ?? 'classic'].map(async (f) => ({ ...f, data: await loadFont(`web/${f.file}`) })));
     return { bytes: renderHtml(filtered, options, { reading, web }), mimeType: 'text/html', filename: fileNameFor(conv.title, 'html'), notes };
   }
 
   if (options.format === 'docx') {
     onProgress('Writing Word document…', 0.6);
-    // Embed the reading font so the document looks the same on computers without it.
-    const files = FONTS[options.reading.font].files;
+    // Embed the fonts so the document looks the same on computers without them.
+    const theme = themeFor(options);
     const load = async (name?: string) => (name ? loadFont(name) : undefined);
+    const files = theme?.ownFonts ? theme.files : FONTS[options.reading.font].files;
     const fontFiles = {
-      regular: (await load(files.regular))!,
+      regular: await loadFont(files.regular),
       bold: await load(files.bold),
       italic: await load(files.italic),
       boldItalic: await load(files.boldItalic),
     };
+    const labelFiles =
+      theme?.ownFonts && theme.fonts.label === 'Inter' ? { regular: await loadFont('Inter-Regular.ttf'), bold: await loadFont('Inter-Bold.ttf') } : undefined;
     const monoFiles = {
       regular: await loadFont('JetBrainsMono-Regular.ttf'),
       bold: await loadFont('JetBrainsMono-Bold.ttf'),
       italic: await loadFont('JetBrainsMono-Italic.ttf'),
     };
-    const { bytes, fallbacks } = await renderDocx(filtered, options, { convertImage: convertToPng, fontFiles, monoFiles, rasterise: rasteriseSvg });
+    const { bytes, fallbacks } = await renderDocx(filtered, options, { convertImage: convertToPng, fontFiles, monoFiles, labelFiles, rasterise: rasteriseSvg });
     if (fallbacks.math) notes.push(`${fallbacks.math} formula${fallbacks.math > 1 ? 's' : ''} kept as LaTeX source`);
     if (fallbacks.images) notes.push(`${fallbacks.images} image${fallbacks.images > 1 ? 's' : ''} could not be embedded`);
     return {
@@ -139,19 +137,24 @@ export async function runExport(conv: Conversation, options: ExportOptions, onPr
     };
   }
 
+  const theme = themeFor(options);
+  // With a reading-comfort font in place of the look's own, only its formula font is left to load.
+  const lookFonts = ((theme && LOOK_FONTS[theme.look]) ?? []).filter((f) => theme?.ownFonts || f.includes('Math'));
   let families: string[] = [];
   let extra: Uint8Array[] = [];
+  let scripts: string[] = [];
   if (options.extraFonts) {
-    const loaded = await loadScriptFonts(conversationText(filtered), fetch, browserFontCache());
+    const loaded = await loadScriptFonts(conversationText(filtered), fetch, browserFontCache(), !!theme?.serif && theme.ownFonts);
     families = loaded.families;
     extra = loaded.fonts;
-    if (families.length) onProgress(`Loaded fonts for ${families.map((f) => f.replace('Noto Sans ', '')).join(', ')}`, 0.4);
+    scripts = loaded.scripts;
+    if (families.length) onProgress(`Loaded fonts for ${loaded.scripts.join(', ')}`, 0.4);
     if (loaded.failed.length) notes.push(`Could not download fonts for ${loaded.failed.join(', ')}`);
   }
 
   onProgress('Starting the typesetter…', 0.45);
-  const compiler = await compilerFor(extra, families.join('|'));
-  const { pdf, fallbacks } = await renderPdf(filtered, options, compiler, {
+  const compiler = await compilerFor([...(await Promise.all(lookFonts.map(loadFont))), ...extra], [...lookFonts, ...families].join('|'));
+  const { pdf, fallbacks } = await renderPdf(filtered, { ...options, locale: labelLocale(options.locale, scripts) }, compiler, {
     extraFontFamilies: families,
     convertImage: convertToPng,
     onProgress: (m) => onProgress(m, m.startsWith('Typesetting') ? 0.7 : 0.55),

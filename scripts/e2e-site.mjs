@@ -39,14 +39,16 @@ const check = (ok, label) => {
   if (!ok && process.env.GITHUB_ACTIONS) console.log(`::error title=e2e::${String(label).replace(/\r?\n/g, ' ')}`);
 };
 
-for (const engine of [chromium, firefox, webkit]) {
-  const name = engine.name();
-  if (!existsSync(engine.executablePath())) {
+// PW_CHANNEL=msedge uses the installed Edge instead of Playwright's own browsers.
+const channel = process.env.PW_CHANNEL;
+for (const engine of channel ? [chromium] : [chromium, firefox, webkit]) {
+  const name = channel ?? engine.name();
+  if (!channel && !existsSync(engine.executablePath())) {
     console.log(`- ${name} is not installed, skipped`);
     continue;
   }
   console.log(name);
-  const browser = await engine.launch();
+  const browser = await engine.launch({ channel });
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const problems = [];
   const outside = [];

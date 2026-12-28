@@ -225,10 +225,12 @@ export function wordAnchorRuns(text: string): Array<{ text: string; anchor: bool
   return out;
 }
 
-/** Text-block width that keeps lines near 65 characters, in points (null = page default). */
-export function measurePt(r: ReadingOptions, bodyPt: number, pageWidthPt: number, defaultMarginPt: number): number | null {
+/** Average width of a character in running text, in em. */
+export const AVG_CHAR_EM: Record<ReadingFont, number> = { inter: 0.5, libertinus: 0.45, lexend: 0.5, atkinson: 0.5, opendyslexic: 0.62 };
+
+/** Text-block width that keeps lines near 65 characters, in points (null = the whole width there is). */
+export function measurePt(r: ReadingOptions, bodyPt: number, availablePt: number, avgCharEm = AVG_CHAR_EM[r.font]): number | null {
   if (!r.shortLines) return null;
-  const avgCharEm = r.font === 'opendyslexic' ? 0.62 : r.font === 'libertinus' ? 0.45 : 0.5;
   const width = 65 * avgCharEm * bodyPt * (1 + r.letterSpacing * 2) * ((r.wordSpacing / 100) * 0.15 + 0.85);
-  return Math.min(pageWidthPt - 2 * defaultMarginPt, Math.max(260, width));
+  return Math.min(availablePt, Math.max(260, width));
 }

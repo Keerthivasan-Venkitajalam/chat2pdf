@@ -1,3 +1,4 @@
+import { type Translator, translator } from '../i18n';
 import { formatBytes, formatTime, hostname } from '../model/filter';
 import { SOURCES, type Block, type Conversation, type ExportOptions } from '../model/types';
 
@@ -35,14 +36,15 @@ export function renderJson(conv: Conversation): Uint8Array {
 
 /** A plain-text transcript: easy to paste, search or feed to other tools. */
 export function renderText(conv: Conversation, opts: ExportOptions): Uint8Array {
+  const tr = translator(opts.locale);
   const lines: string[] = [conv.title, '='.repeat(Math.min(80, Math.max(3, conv.title.length))), ''];
   const meta = [SOURCES[conv.source].name, conv.model, conv.url].filter(Boolean).join(' · ');
   if (meta) lines.push(meta, '');
   for (const m of conv.messages) {
-    const who = m.role === 'user' ? 'You' : SOURCES[conv.source].assistant;
-    const time = opts.includeTimestamps ? formatTime(m.createdAt) : undefined;
+    const who = m.role === 'user' ? tr.t('You') : SOURCES[conv.source].assistant;
+    const time = opts.includeTimestamps ? formatTime(m.createdAt, tr.locale) : undefined;
     lines.push(`${who}${time ? ` (${time})` : ''}:`, '');
-    for (const b of m.blocks) lines.push(textBlock(b, conv), '');
+    for (const b of m.blocks) lines.push(textBlock(b, conv, tr), '');
     lines.push('');
   }
   return new TextEncoder().encode(
@@ -53,27 +55,29 @@ export function renderText(conv: Conversation, opts: ExportOptions): Uint8Array 
   );
 }
 
-function textBlock(b: Block, conv: Conversation): string {
+function textBlock(b: Block, conv: Conversation, { t, tm }: Translator): string {
   switch (b.type) {
     case 'markdown':
     case 'text':
       return b.text.trim();
     case 'code':
-      return `${b.title ? `[${b.title}]\n` : ''}\`\`\`${b.language}\n${b.code.replace(/\n$/, '')}\n\`\`\``;
+      return `${b.title ? `[${tm(b.title)}]\n` : ''}\`\`\`${b.language}\n${b.code.replace(/\n$/, '')}\n\`\`\``;
     case 'output':
-      return `${b.title ? `[${b.title}]\n` : '[Output]\n'}${b.text.replace(/\n$/, '')}`;
-    case 'image':
-      return `[Image: ${b.alt || conv.assets[b.assetId]?.name || 'image'}]${b.caption ? ` ${b.caption}` : ''}`;
+      return `[${b.title ? tm(b.title) : t('Output')}]\n${b.text.replace(/\n$/, '')}`;
+    case 'image': {
+      const name = b.alt || conv.assets[b.assetId]?.name;
+      return `[${name ? t('Image: {name}', { name }) : t('Image')}]${b.caption ? ` ${b.caption}` : ''}`;
+    }
     case 'attachment':
-      return `[Attachment: ${b.name}${b.size ? `, ${formatBytes(b.size)}` : ''}]`;
+      return `[${t('Attachment: {name}', { name: b.name })}${b.size ? `, ${formatBytes(b.size)}` : ''}]`;
     case 'reasoning':
-      return `[${b.title ?? 'Reasoning'}]\n${b.text.trim()}`;
+      return `[${b.title ? tm(b.title) : t('Reasoning')}]\n${b.text.trim()}`;
     case 'document':
       return `[${b.title}]\n${b.content.trim()}`;
     case 'sources':
-      return ['Sources:', ...b.items.map((s, i) => `  ${i + 1}. ${s.title} (${hostname(s.url)}) ${s.url}`)].join('\n');
+      return [`${t('Sources')}:`, ...b.items.map((s, i) => `  ${i + 1}. ${s.title} (${hostname(s.url)}) ${s.url}`)].join('\n');
     case 'notice':
-      return `[${b.text}]`;
+      return `[${tm(b.text)}]`;
   }
 }
 

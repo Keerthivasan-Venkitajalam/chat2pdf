@@ -50,7 +50,7 @@ describe('reading settings', () => {
   it('puts the settings into the Typst config', () => {
     const opts: ExportOptions = { ...DEFAULT_OPTIONS, reading: PROFILES.dyslexia.options };
     const cfg = emitTypst(filterConversation(sample(), opts), opts, {}, newHealState()).files['/config.typ'];
-    expect(cfg).toContain('family: "Lexend"');
+    expect(cfg).toContain('text: "Lexend"');
     expect(cfg).toContain('page-fill: rgb("#fbf5e6")');
     expect(cfg).toContain('bold-emph: true');
     expect(cfg).toMatch(/tracking: 0\.04em/);

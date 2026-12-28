@@ -260,6 +260,21 @@ section {
   gap: clamp(30px, 6vw, 90px);
   align-items: center;
 }
+.row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 36px);
+  margin-top: clamp(28px, 4vw, 48px);
+}
+.row img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px rgba(10, 30, 22, 0.1),
+    0 18px 50px rgba(10, 30, 22, 0.1);
+}
 .picks {
   display: flex;
   flex-wrap: wrap;
@@ -397,6 +412,10 @@ footer a {
   }
   .page {
     min-height: 0;
+  }
+  .row {
+    grid-template-columns: minmax(0, 430px);
+    justify-content: center;
   }
 }
 @media (max-width: 560px) {
