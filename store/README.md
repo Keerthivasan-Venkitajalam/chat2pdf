@@ -35,7 +35,7 @@ Name chat sites once. Version 0.4.1 was rejected for keyword spam because the su
 
 > Chat2PDF turns a whole AI conversation into a real document, not a screenshot.
 >
-> • PDF typeset by Typst: vector math, highlighted code, tables, images, citations, a bookmark for every message, page numbers, selectable text and clickable links. Light or dark pages, A4 or Letter. Accessible (PDF/UA-1 tagging).
+> • PDF typeset by Typst: vector math, highlighted code, tables, images, citations, a bookmark for every message, page numbers, selectable text and clickable links. Five looks, from a journal paper to a terminal. Light or dark pages, A4, Letter or phone size. Accessible (PDF/UA-1 tagging).
 > • Word (.docx) with native headings, tables and lists. LaTeX becomes real, editable Word equations.
 > • A self-contained web page, Markdown (with images in a ZIP), JSON or plain text.
 > • Works on ChatGPT and Claude, with experimental support for more AI chat sites (listed on the website). Long chats are never cut off: the extension reads the same data the chat page uses.

@@ -8,7 +8,7 @@
 
 ChatGPT, Claude, Gemini, Perplexity, Grok and DeepSeek chats, and Gemini Notebook (NotebookLM) notebooks, to PDF, Word, web pages and Markdown. Free, open source, and everything happens on your device.
 
-[![version](https://img.shields.io/badge/version-0.11.1-blue?style=for-the-badge)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.12.0-blue?style=for-the-badge)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Typst](https://img.shields.io/badge/Typst-WASM-239DAD?style=for-the-badge)](https://typst.app)
@@ -45,6 +45,9 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 <td><img alt="Several chats: search your history, tick chats, get one ZIP with an index page" src="store/feature-several-chats.jpg"></td>
 <td><img alt="The data export page: a full-text search through a whole ChatGPT and Claude history, with matches marked" src="store/feature-history.jpg"></td>
 </tr>
+<tr>
+<td colspan="2"><img alt="The same chat in the Academic, Editorial and Terminal looks" src="store/feature-looks.jpg"></td>
+</tr>
 </table>
 
 <sub>Every image is real output: pages of exported PDFs and Word files and the built popup, composed by <code>scripts/store-assets.mjs</code>. Listing copy, permission justifications and privacy answers for the browser stores are in <a href="store/README.md">store/README.md</a>.</sub>
@@ -64,9 +67,10 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 - **Your whole history.** Search and export everything in the data export that ChatGPT or Claude emails you.
 - **Notes-ready Markdown** with front matter and tags, for Obsidian and other note apps. Several chats in Markdown come as an **Obsidian vault**: a note per chat, images in attachments, a home note linking them all.
 - **Gemini Notebook (NotebookLM)**, which has no PDF download of its own: the summary, the sources and the chat, with every citation as a footnote naming its source and quoting the passage.
-- **In your language.** The popup and its progress messages speak sixteen languages, following your browser: English, Spanish, German, French, Italian, Brazilian Portuguese, Russian, Turkish, Arabic, Hindi, Tamil, Indonesian, Japanese, Korean and Chinese (simplified and traditional).
+- **In your language.** The popup, the data export page and the documents' own words ("You", "Contents", "Exported on …") come in sixteen languages, following your browser: English, Spanish, German, French, Italian, Brazilian Portuguese, Russian, Turkish, Arabic, Hindi, Tamil, Indonesian, Japanese, Korean and Chinese (simplified and traditional).
 - **Asks only for what you use.** Installing asks for ChatGPT and Claude; Gemini, Perplexity, Grok and DeepSeek are asked for the first time you export from them.
-- **Two looks.** Classic, or Studio: the clean, neutral design of [Rune](https://github.com/anomalyco/rune), the UI toolkit from the makers of OpenCode, with its syntax colours and monospace labels, in PDF, Word and web pages.
+- **Five looks**, chosen from small pages in the popup with a live sample: Classic, Studio, Academic, Editorial and Terminal, in PDF, Word and web pages. See [Looks](#looks).
+- **Reads well on a phone.** The Phone page (90 × 180 mm) keeps the text at reading size, so there is no zooming and no sideways scrolling.
 - **Spring motion** in the popup and in exported web pages, using Rune's own spring presets: things move with momentum and reverse smoothly when interrupted, and stay still when your system asks for reduced motion.
 
 ## Sites
@@ -87,7 +91,7 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 | Format | What you get |
 |---|---|
 | **PDF** | Typeset with Typst: vector math and diagrams, syntax-coloured code, bookmarks per message, optional contents page, document language set from the chat. Tagged for screen readers to the PDF/UA-1 rules: every formula carries its LaTeX as alternative text, images and diagrams have descriptions, logos are marked as decoration, the title is tagged as the document title, and an answer's headings nest under its message without skipping levels |
-| **Word** | Native styles, tables, numbered lists, editable equations, embedded Inter and JetBrains Mono fonts, logos as SVG with PNG fallback |
+| **Word** | Native styles, tables, numbered lists, editable equations, the look's fonts embedded, logos as SVG with PNG fallback |
 | **Web page** | One self-contained `.html` file: images, fonts and diagrams embedded, MathML, coloured code with copy buttons, collapsible reasoning, a contents sidebar, light/dark toggle, print stylesheet. Loads nothing from the network |
 | **Markdown** | GFM with YAML front matter (title, source, url, model, dates) for Obsidian and similar; images in an `assets/` folder in a ZIP |
 | **JSON** | The full site-neutral conversation model, images embedded as base64 |
@@ -111,11 +115,29 @@ Chat2PDF reads conversations through the same data the chat page uses, so long c
 | Emoji | Colour (Twemoji) | Unicode | Unicode | Unicode |
 | Tamil, Hindi, Bengali, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Chinese, Japanese, Korean, Arabic, Hebrew, Thai | Noto fonts fetched on demand, cached | Unicode | System fonts | Unicode |
 
-Options: light or dark theme, A4 or US Letter, timestamps, contents page, draw diagrams, reasoning and tool output on or off, **choose which messages to export** (the popup lists every message with a checkbox), and the reading-comfort settings below.
+Options: five looks, light or dark, A4, US Letter or a phone page, timestamps, contents page, draw diagrams, reasoning and tool output on or off, **choose which messages to export** (the popup lists every message with a checkbox), and the reading-comfort settings below.
+
+## Looks
+
+| Look | What it is like | Type |
+|---|---|---|
+| **Classic** | Clean and friendly, with the assistant's colour and logo | Inter, Inter Tight |
+| **Studio** | Neutral greys and small fixed-width labels, after [Rune](https://github.com/anomalyco/rune), the UI toolkit from the makers of OpenCode | Inter, JetBrains Mono |
+| **Academic** | A journal paper: centred title, numbered questions, justified text, tables with rules above and below | Libertinus Serif and Math |
+| **Editorial** | A magazine interview: large questions, names in the margin, one red accent | Source Serif 4, Inter for labels |
+| **Terminal** | Fixed-width text, framed code, `#` before headings, thin green and amber rules | JetBrains Mono |
+
+A look sets the type, spacing, running heads, code, tables, quotations and contents page. It works with the settings around it:
+
+- **Dark pages** have their own palette in every look. Small text reads at 4.5:1 or better in Academic, Editorial and Terminal, in light and dark and on every page colour (measured in `tests/looks.test.ts`).
+- **Reading comfort comes first.** A chosen font replaces the look's fonts, high contrast and minimal design replace its colours, and wider spacing turns justified text off.
+- **Other scripts.** Right-to-left chats are mirrored, names in the margin and lists included. Languages without hyphenation are not justified.
+- **Word** keeps the fonts, colours, rules and running heads, always on a light page. Editorial puts names above the text there, because Word cannot flow a margin column over pages.
+- **Labels in PDFs** follow your browser's language when the chat's own fonts can show it. A Japanese browser exporting an English chat gets English labels in the PDF, so that no font has to be fetched for a label; Word and web pages use Japanese.
 
 ## Design
 
-- **Type:** Inter for text, Inter Tight (Inter's display cut) for titles, names and headings, JetBrains Mono for code, New Computer Modern Math for formulas. All are embedded in PDFs and Word files, and web pages embed small Latin WOFF2 cuts, so documents look the same on any computer. Reading-comfort fonts replace Inter everywhere when chosen.
+- **Type (Classic):** Inter for text, Inter Tight (Inter's display cut) for titles, names and headings, JetBrains Mono for code, New Computer Modern Math for formulas. All are embedded in PDFs and Word files, and web pages embed small Latin WOFF2 cuts, so documents look the same on any computer. Reading-comfort fonts replace the look's fonts everywhere when chosen.
 - **Logos:** each assistant's real logo marks its messages, on the cover line and in the running header; your messages get a person glyph. Code blocks show the language's logo and proper name (`py` → Python, `tsx` → TypeScript, about 50 languages). Monochrome marks (OpenAI, Grok, Rust…) follow the theme's text colour. Logos come from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT) for AI sites and [Simple Icons](https://simpleicons.org) (CC0) for languages; they are trademarks of their owners, used only to identify a chat's source and a code block's language. Regenerate with `npm run brand-icons`.
 
 ## Reading comfort (dyslexia, ADHD, low vision, visual stress, autism)
@@ -214,7 +236,7 @@ The sources archive was unpacked in an empty folder, built with these commands a
 
 ```bash
 npm run dev            # WXT dev mode
-npm test               # 145 unit, rendering, Word, web page and reading-comfort tests; writes samples into out/
+npm test               # 231 unit, rendering, Word, web page, look and reading-comfort tests; writes samples into out/
 npm run typecheck
 npm run lint           # Biome (lint and formatting); npm run format fixes
 npm run test:coverage  # with coverage gates (browser-only entry points are covered by the end-to-end suites)
@@ -228,10 +250,10 @@ npm run build:site && npm run e2e:site   # the website and web version, in Chrom
 
 ## What has been verified
 
-- **Unit and rendering tests (145):** adapters for all six sites against fixtures (including branch selection, citation markers, control messages and API errors for Grok and DeepSeek); web page structure, MathML, embedded images and that hostile chat content (scripts, `onerror`, `javascript:` links) is neutralised; JSON and text; Mermaid source discovery, SVG sizing and diagram embedding in PDF and Word; contents page; message selection; document-language detection; PDF rendering (light, dark, serif/Letter, hostile input, corrupt images, a 240-message chat, Tamil and Chinese fonts fetched live); every reading-comfort preset plus OpenDyslexic and dark high-contrast, each checked to compile without font warnings and to embed the right font; Markdown/ZIP; and Word output.
-- **PDF/UA-1 (accessible PDF):** `npm run check:pdfua` writes out the exact Typst project each test hands to the compiler (19 documents: all six sites, diagrams, tables, citations, the hostile-input chat, dark mode, every reading-comfort preset) and compiles it with the native Typst 0.14.2 CLI, the same version as the extension's WebAssembly compiler, in `--pdf-standard ua-1` mode, which refuses documents with missing alternative text, skipped heading levels, untagged decoration or text a font cannot show. All 19 pass with no errors or warnings; CI runs the check on every push. The first run found the gaps fixed in 0.3.0: formulas and logos without alternative text, and headings that jumped from a message (level 1) straight to level 3. The extension's own PDFs are tagged the same way but do not carry the PDF/UA identifier, because the WebAssembly API has no switch for it.
+- **Unit and rendering tests (231):** adapters for all six sites against fixtures (including branch selection, citation markers, control messages and API errors for Grok and DeepSeek); web page structure, MathML, embedded images and that hostile chat content (scripts, `onerror`, `javascript:` links) is neutralised; JSON and text; Mermaid source discovery, SVG sizing and diagram embedding in PDF and Word; contents page; message selection; document-language detection; PDF rendering (light, dark, serif/Letter, hostile input, corrupt images, a 240-message chat, Tamil and Chinese fonts fetched live); every reading-comfort preset plus OpenDyslexic and dark high-contrast, each checked to compile without font warnings and to embed the right font; Markdown/ZIP; Word output; and every look: contrast of each colour, page sizes, fonts, labels in other languages, right-to-left pages and the picker in the popup.
+- **PDF/UA-1 (accessible PDF):** `npm run check:pdfua` writes out the exact Typst project each test hands to the compiler (34 documents: all six sites, diagrams, tables, citations, the hostile-input chat, dark mode, every look, the phone page, Arabic, every reading-comfort preset) and compiles it with the native Typst 0.14.2 CLI, the same version as the extension's WebAssembly compiler, in `--pdf-standard ua-1` mode, which refuses documents with missing alternative text, skipped heading levels, untagged decoration or text a font cannot show. All 34 pass with no errors or warnings; CI runs the check on every push. The first run found the gaps fixed in 0.3.0: formulas and logos without alternative text, and headings that jumped from a message (level 1) straight to level 3. The extension's own PDFs are tagged the same way but do not carry the PDF/UA identifier, because the WebAssembly API has no switch for it.
 - **Word files are checked independently:** pandoc reads every equation back as the right TeX (e.g. `\frac{e^{z_i - \max_k z_k}}{\sum_{j=1}^{n} …}`, `\boxed{…}`), python-docx opens the file and finds the tables and images, the dyslexia-friendly file embeds Lexend and has the cream page, and emphasis reads back as bold.
-- **Chrome end to end (116 checks):** the built extension, loaded in Chromium, refuses every way of reading a chat until the person agrees, then exports a ChatGPT chat to PDF, Word and Markdown and a Claude chat to PDF and Word from mock sites that serve the conversation APIs, sessions and images; the popup's dyslexia preset fills in every setting, the preview uses the real font, changing a setting switches to Custom, and the exported PDF and Word files use Lexend. It also exports a ChatGPT chat as a web page, text and JSON; uses the message picker to export 2 chosen messages; exports a Grok chat (with a Mermaid diagram drawn by the real Mermaid in the browser) to a web page, PDF with contents page and Word; and a DeepSeek chat to Markdown and PDF. It picks several chats from a paged, searchable history and checks the ZIP: complete PDFs, dated names, an index naming the deleted chat it had to skip, a rate limit waited out, and Stop saving what was done. It opens a ChatGPT and a Claude data export together, searches the messages, reads a chat as a page, exports to PDF and Word with the images from the ZIP, and checks that neither site was contacted. A full PDF export, including the first WebAssembly load and font downloads, takes about 5 seconds.
+- **Chrome end to end (131 checks):** the built extension, loaded in Chromium (the run for 0.12.0 was made in Edge, with `PW_CHANNEL=msedge`), refuses every way of reading a chat until the person agrees, then exports a ChatGPT chat to PDF, Word and Markdown and a Claude chat to PDF and Word from mock sites that serve the conversation APIs, sessions and images; the popup's dyslexia preset fills in every setting, the preview uses the real font, changing a setting switches to Custom, and the exported PDF and Word files use Lexend. It chooses the Editorial look and a phone page and finds both in the PDF, and the Academic look in Word. It also exports a ChatGPT chat as a web page, text and JSON; uses the message picker to export 2 chosen messages; exports a Grok chat (with a Mermaid diagram drawn by the real Mermaid in the browser) to a web page, PDF with contents page and Word; and a DeepSeek chat to Markdown and PDF. It picks several chats from a paged, searchable history and checks the ZIP: complete PDFs, dated names, an index naming the deleted chat it had to skip, a rate limit waited out, and Stop saving what was done. It opens a ChatGPT and a Claude data export together, searches the messages, reads a chat as a page, exports to PDF and Word with the images from the ZIP, and checks that neither site was contacted. A full PDF export, including the first WebAssembly load and font downloads, takes about 5 seconds.
 - **Firefox end to end:** the Firefox build, installed as a temporary add-on in Playwright's Firefox, captures a chat, downloads its images, typesets the PDF in the background page and saves it, then exports a Grok chat as a web page with its Mermaid diagram drawn in the background page. This run found two Firefox-only bugs, both fixed: Firefox content scripts don't resolve relative URLs in `fetch` (every export would have failed), and data fetched in the page's context can't be sliced by the extension (`pageFetch` now copies it). Playwright's Firefox can't open extension pages, so this test starts the export through a hook compiled only into `--mode e2e` builds; release builds don't contain it. The data export page is tested from a test address instead, with the built page, engine and WebAssembly running in Firefox and only the extension's settings and file addresses stubbed.
 - **Web version:** the built site, served from a subfolder as on GitHub Pages, opens the sample chats and typesets a PDF in Chromium, Firefox and WebKit (Safari's engine), and asks no other site for anything but Noto font files.
 - **Firefox package:** Mozilla's `web-ext lint` reports 0 errors. Its warnings are in third-party code: feature-detection and `innerHTML` use in bundled libraries and in Mermaid's unmodified files (Mermaid sanitises with DOMPurify; `Function` fallbacks are never reached and would be blocked by the extension's CSP). Mermaid ships as its own prebuilt files rather than bundled, so every file stays under the 5 MB the validator can parse and reviewers can match them to the published package.
@@ -242,6 +264,7 @@ npm run build:site && npm run e2e:site   # the website and web version, in Chrom
 - Gemini, Perplexity, Grok and DeepSeek are experimental for that reason; Gemini in particular reads the page, so a redesign breaks it until its selectors are updated. Grok and DeepSeek's API shapes were taken from open-source exporters and community documentation (October 2026), not from official docs.
 - The Safari build was built but not run (the Safari converter needs macOS and Xcode). The Firefox popup itself is not driven by the Firefox test (it is the same code as the Chrome popup, which is).
 - HTML/React artifacts are shown as source, not rendered. Mermaid diagram labels in PDFs are measured with Inter, so other scripts in diagram labels may be spaced slightly off.
+- The translations were not reviewed by native speakers; corrections are welcome in `src/i18n/`.
 - Word's contents page isn't generated (Word would ask to update fields on opening); PDF and web pages have one.
 - Shared links (`/share/…`) are not supported; open the conversation itself.
 - The unpacked extension is about 58 MB (28 MB Typst compiler, 13 MB colour emoji font, 5 MB Mermaid loaded only on demand); store packages are 24 MB.
@@ -255,4 +278,4 @@ npm run build:site && npm run e2e:site   # the website and web version, in Chrom
 
 ## Licence
 
-MIT. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and their full licence texts ship with the extension and the web version as `licenses.txt`. Chat2PDF is an independent project, not affiliated with or endorsed by OpenAI, Anthropic, Google, Perplexity, xAI or DeepSeek. Bundled fonts (Inter, Inter Tight, JetBrains Mono, Lexend, Atkinson Hyperlegible, OpenDyslexic, Libertinus, New Computer Modern Math, Twemoji) are under the SIL Open Font License or CC-BY; Typst and typst.ts under Apache 2.0; docx, temml, turndown, Mermaid, lowlight, mdast-util-to-hast, hast-util-to-html and LobeHub Icons under MIT; Simple Icons under CC0. Brand logos remain trademarks of their owners.
+MIT. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and their full licence texts ship with the extension and the web version as `licenses.txt`. Chat2PDF is an independent project, not affiliated with or endorsed by OpenAI, Anthropic, Google, Perplexity, xAI or DeepSeek. Bundled fonts (Inter, Inter Tight, JetBrains Mono, Lexend, Atkinson Hyperlegible, OpenDyslexic, Libertinus, Source Serif 4, New Computer Modern Math, Twemoji) are under the SIL Open Font License or CC-BY; Typst and typst.ts under Apache 2.0; docx, temml, turndown, Mermaid, lowlight, mdast-util-to-hast, hast-util-to-html and LobeHub Icons under MIT; Simple Icons under CC0. Brand logos remain trademarks of their owners.

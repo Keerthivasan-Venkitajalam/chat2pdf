@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-28
+
+### Added
+- **Three new looks: Academic, Editorial and Terminal**, next to Classic and Studio. Academic is set like a journal paper in Libertinus Serif, Editorial like a magazine interview in Source Serif 4 with names in the margin, Terminal in JetBrains Mono with framed code. Each has its own running heads, tables, code, quotations, formulas, contents page and dark palette, and carries over to Word and web pages. They work together with every reading-comfort setting.
+- **The look is chosen from small pages** in the popup and on the data export page, and the live sample shows it in its real fonts.
+- **A phone page** (90 × 180 mm) for PDF and Word: text at reading size, with no zooming. A table too wide for it becomes a list of records in the PDF.
+- **Documents and the data export page in sixteen languages.** "You", "Contents", "Exported on …", thinking times, sources and the index of several chats follow the browser's language in PDF, Word, web pages, Markdown and text. The keys in Markdown front matter and JSON stay in English, so scripts keep working.
+- `PW_CHANNEL` runs the browser tests and the store pictures in an installed browser such as Edge.
+
+### Changed
+- Arabic and Hebrew chats are laid out from the right in Word and web pages too, lists and tables included, and every look is mirrored for them in PDFs.
+- A saved look or paper size that this version does not know falls back to the default.
+- The package is about 5 MB larger unpacked, for the two new font families.
+
+### Fixed
+- Word: wide tables broke short words such as "Provider" in two. Columns now make room for their longest word.
+- Word: the words after an emoji changed font. Task lists showed a bullet beside the box.
+- PDF: a long task fell below its box; it now hangs beside it. A canvas heading that repeats its title is printed once.
+
 ## [0.11.1] - 2026-12-21
 
 ### Fixed
@@ -144,7 +163,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - First release: ChatGPT and Claude (stable), Gemini and Perplexity (experimental); Typst-typeset PDF, Word with editable equations, Markdown; reading-comfort presets; Chrome, Firefox and Safari builds.
 
-[Unreleased]: ../../compare/v0.11.1...HEAD
+[Unreleased]: ../../compare/v0.12.0...HEAD
+[0.12.0]: ../../compare/v0.11.1...v0.12.0
 [0.11.1]: ../../compare/v0.11.0...v0.11.1
 [0.11.0]: ../../compare/v0.10.0...v0.11.0
 [0.10.0]: ../../compare/v0.9.0...v0.10.0
