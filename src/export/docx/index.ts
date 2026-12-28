@@ -29,8 +29,20 @@ import { langIcon, siteIcon, userIcon } from '../../brand';
 import { codeLanguages } from '../../engine/diagrams';
 import { sniffImage } from '../../engine/images';
 import { type Translator, translator } from '../../i18n';
-import { nestHeadings, parseMarkdown } from '../../markdown/parse';
-import { coverFacts, diagramAsset, documentLang, formatBytes, formatTime, hostname, isBrief, isRtl, RAGGED_LANGS, speaker } from '../../model/filter';
+import { nestHeadings, parseMarkdown, plainText } from '../../markdown/parse';
+import {
+  coverFacts,
+  diagramAsset,
+  documentLang,
+  documentText,
+  formatBytes,
+  formatTime,
+  hostname,
+  isBrief,
+  isRtl,
+  RAGGED_LANGS,
+  speaker,
+} from '../../model/filter';
 import { TINTS, wordAnchorRuns } from '../../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../../model/types';
 import { MONO, type WordLook, wordLook } from './look';
@@ -118,7 +130,7 @@ export async function renderDocx(
   const sz = (halfPoints: number) => Math.round(halfPoints * r.size);
 
   const children: Doc = [...w.cover(conv)];
-  if (!r.separateTurns && (!themed || look.name === 'academic')) children.push(rule(look.border));
+  if (!r.separateTurns && !themed) children.push(rule(look.border));
 
   let questions = 0;
   for (const m of conv.messages) {
@@ -175,7 +187,7 @@ export async function renderDocx(
           name: 'Title',
           basedOn: 'Normal',
           run: { size: sz(look.title.size), bold: look.title.bold },
-          paragraph: { spacing: { after: 160, line: 264 }, alignment: look.title.centred ? AlignmentType.CENTER : start },
+          paragraph: { spacing: { after: 160, line: 240 }, alignment: look.title.centred ? AlignmentType.CENTER : start },
         },
         // Messages are Heading 1, so the navigation pane lists them.
         heading(1, themed ? 400 : 320, 120, look.name === 'academic' ? { bold: false } : {}),
@@ -328,11 +340,21 @@ class Writer {
     const { look, sz } = this;
     const facts = coverFacts(conv, this.tr);
     const url = conv.url
-      ? [this.paragraph({ alignment: look.title.centred ? AlignmentType.CENTER : AlignmentType.LEFT, children: [this.link(conv.url, [new TextRun({ text: conv.url, style: 'Hyperlink', font: look.label, size: sz(17) })])] })]
+      ? [
+          this.paragraph({
+            alignment: look.title.centred ? AlignmentType.CENTER : AlignmentType.LEFT,
+            children: [this.link(conv.url, [new TextRun({ text: conv.url, style: 'Hyperlink', font: look.label, size: sz(17) })])],
+          }),
+        ]
       : [];
     const title = this.paragraph({ heading: HeadingLevel.TITLE, children: this.prose(conv.title, {}, false) });
     const line = (text: string, extra: IRunOptions = {}, paragraph: IParagraphOptions = {}) =>
-      this.paragraph({ spacing: { after: 60 }, alignment: AlignmentType.LEFT, ...paragraph, children: [this.label(text, { color: look.grey, size: sz(18), ...extra })] });
+      this.paragraph({
+        spacing: { after: 60 },
+        alignment: AlignmentType.LEFT,
+        ...paragraph,
+        children: [this.label(text, { color: look.grey, size: sz(18), ...extra })],
+      });
     const mark = (px: number) => this.logo('site', px, false);
     switch (look.name) {
       case 'academic': {
@@ -353,7 +375,11 @@ class Writer {
             tabStops: [this.endTab()],
             spacing: { after: 560 },
             alignment: AlignmentType.LEFT,
-            children: [...mark(15), this.label(facts[0], { bold: true, color: look.accent, size: sz(18) }), this.label(`\t${facts.at(-1)}`, { color: look.grey, size: sz(16) })],
+            children: [
+              ...mark(15),
+              this.label(facts[0], { bold: true, color: look.accent, size: sz(18) }),
+              this.label(`\t${facts.at(-1)}`, { color: look.grey, size: sz(16) }),
+            ],
           }),
           title,
           line(facts.slice(1, -1).join('  ·  '), { size: sz(18) }),
@@ -377,7 +403,10 @@ class Writer {
     const max = Math.floor((this.widthPx * 0.72) / (sz(15) * 0.35));
     const short = title.length > max ? `${title.slice(0, max - 1).trimEnd()}…` : title;
     if (!this.themed) {
-      return this.paragraph({ alignment: AlignmentType.RIGHT, children: [this.label(`${short}  ·  ${site}`, { font: look.font, color: look.faint, size: sz(15) })] });
+      return this.paragraph({
+        alignment: AlignmentType.RIGHT,
+        children: [this.label(`${short}  ·  ${site}`, { font: look.font, color: look.faint, size: sz(15) })],
+      });
     }
     const size = look.name === 'academic' ? 19 : 16;
     return this.paragraph({
@@ -424,7 +453,10 @@ class Writer {
     const { look, sz } = this;
     const user = m.role === 'user';
     const label = speaker(m, conv, this.tr);
-    const facts = [!user && m.model && m.model !== conv.model ? m.model : undefined, opts.includeTimestamps ? formatTime(m.createdAt, this.tr.locale) : undefined]
+    const facts = [
+      !user && m.model && m.model !== conv.model ? m.model : undefined,
+      opts.includeTimestamps ? formatTime(m.createdAt, this.tr.locale) : undefined,
+    ]
       .filter(Boolean)
       .join('  ·  ');
     const color = user ? look.user : look.accent;
@@ -456,7 +488,12 @@ class Writer {
       });
     } else head = heading([...this.logo(user ? 'user' : 'site', 20), this.label(label, { color }), ...meta({})]);
     const brief = user && this.themed && !minimal && isBrief(m);
-    const style: Style = brief && look.name === 'editorial' ? { size: sz(30), bold: true } : brief && look.name === 'academic' && !this.reading.boldEmphasis ? { italics: true } : {};
+    const style: Style =
+      brief && look.name === 'editorial'
+        ? { size: sz(30), bold: true }
+        : brief && look.name === 'academic' && !this.reading.boldEmphasis
+          ? { italics: true }
+          : {};
     return [...(this.reading.separateTurns ? [rule(look.border)] : []), head, ...m.blocks.flatMap((b) => this.block(b, user, style))];
   }
 
@@ -499,7 +536,11 @@ class Writer {
             const brief = !!style.size;
             if (this.themed || !user) {
               const indent = user && look.name !== 'editorial' && !this.reading.minimal ? { indent: { left: 360, right: 360 } } : {};
-              return this.para(runs, { ...indent, ...(brief ? { alignment: AlignmentType.LEFT, spacing: { after: 140, line: 276 } } : {}) });
+              return this.para(runs, {
+                ...indent,
+                ...(chunk.includes('\n') ? { alignment: AlignmentType.LEFT } : {}),
+                ...(brief ? { alignment: AlignmentType.LEFT, spacing: { after: 140, line: 276 } } : {}),
+              });
             }
             // Classic: a blue-tinted quote; Studio: a neutral card, as Rune draws a raised surface.
             return this.para(runs, {
@@ -530,7 +571,7 @@ class Writer {
       case 'reasoning':
         return [
           this.para([this.label(tr.tm(b.title ?? 'Reasoning'), { bold: true, color: look.grey, size: sz(18) })], { spacing: { after: 40 }, keepNext: true }),
-          ...this.markdown(b.text, { italics: !this.reading.boldEmphasis, color: look.grey, quote: true }),
+          ...this.markdown(b.text, { italics: !this.themed && !this.reading.boldEmphasis, color: look.grey, quote: true }),
         ];
       case 'document':
         return [
@@ -540,7 +581,7 @@ class Writer {
             spacing: { before: 200, after: 80 },
             keepNext: true,
           }),
-          ...(b.language ? this.code(b.content, b.language) : this.markdown(b.content)),
+          ...(b.language ? this.code(b.content, b.language) : this.markdown(documentText(b))),
         ];
       case 'sources':
         return [
@@ -594,7 +635,12 @@ class Writer {
             new Paragraph({
               children: [
                 ...(icon ? this.logo(`lang:${icon.slug}`, 13) : []),
-                this.label(label, { font: name === 'studio' ? MONO : look.label, bold: name !== 'academic', color: look.grey, size: sz(name === 'academic' ? 17 : 15) }),
+                this.label(label, {
+                  font: name === 'studio' ? MONO : look.label,
+                  bold: name !== 'academic',
+                  color: look.grey,
+                  size: sz(name === 'academic' ? 17 : 15),
+                }),
               ],
               style: 'Code',
               ...box(true, false),
@@ -619,7 +665,10 @@ class Writer {
 
   private image(assetId: string, alt?: string, caption?: string, display?: number): Doc {
     const img = this.images[assetId];
-    if (!img) return [this.para([this.label(`[${this.tr.t('Image not available: {name}', { name: alt || this.tr.t('Image') })}]`, { italics: true, color: this.look.grey })])];
+    if (!img)
+      return [
+        this.para([this.label(`[${this.tr.t('Image not available: {name}', { name: alt || this.tr.t('Image') })}]`, { italics: true, color: this.look.grey })]),
+      ];
     const height = (this.look.page.height / 20) * (96 / 72) * 0.46;
     const scale = Math.min(1, this.widthPx / img.width, height / img.height, display ? display / img.width : 1);
     return [
@@ -649,16 +698,23 @@ class Writer {
       // Justified pages indent a paragraph that follows another, instead of leaving space between them.
       if (this.look.justify && !list && !style.quote && depth === 0 && n.type === 'paragraph') {
         const indent = nodes[i - 1]?.type === 'paragraph' ? { indent: { firstLine: 280 } } : {};
-        return [this.para(this.inline(n.children, style), { ...indent, spacing: { after: nodes[i + 1]?.type === 'paragraph' ? 0 : 120 } }, style)];
+        return [
+          this.para(this.inline(n.children, style), { ...indent, ...this.edge(n), spacing: { after: nodes[i + 1]?.type === 'paragraph' ? 0 : 120 } }, style),
+        ];
       }
       return this.mdBlock(n, style, depth, list);
     });
   }
 
+  /** Word stretches the line before a line break in justified text, so such paragraphs stay ragged. */
+  private edge(n: RootContent): IParagraphOptions {
+    return this.look.justify && plainText(n).includes('\n') ? { alignment: AlignmentType.LEFT } : {};
+  }
+
   private mdBlock(n: RootContent, style: Style, depth: number, list?: { ordered: boolean; instance: number; level: number }): Doc {
     switch (n.type) {
       case 'paragraph':
-        return [this.para(this.inline(n.children, style), list ? this.listProps(list) : {}, style)];
+        return [this.para(this.inline(n.children, style), { ...(list ? this.listProps(list) : {}), ...this.edge(n) }, style)];
       case 'heading':
         return [
           this.paragraph({
@@ -687,8 +743,18 @@ class Writer {
           const [first, ...rest] = item.children;
           const out: Doc = [];
           if (first?.type === 'paragraph') {
-            const prefix = typeof item.checked === 'boolean' ? [new TextRun({ text: this.look.name === 'terminal' ? (item.checked ? '[x] ' : '[ ] ') : item.checked ? '☑ ' : '☐ ', ...this.runStyle(style) })] : [];
-            out.push(this.para([...prefix, ...this.inline(first.children, style)], this.listProps(ctx), style));
+            const prefix =
+              typeof item.checked === 'boolean'
+                ? [
+                    new TextRun({
+                      text: this.look.name === 'terminal' ? (item.checked ? '[x] ' : '[ ] ') : item.checked ? '☑ ' : '☐ ',
+                      ...this.runStyle(style),
+                    }),
+                  ]
+                : [];
+            // A checkbox takes the place of the bullet.
+            const place = prefix.length ? { indent: { left: 360 * (ctx.level + 1), hanging: 360 }, spacing: { after: 40 } } : this.listProps(ctx);
+            out.push(this.para([...prefix, ...this.inline(first.children, style)], { ...place, alignment: AlignmentType.LEFT }, style));
           } else if (first) out.push(...this.mdBlock(first, style, depth + 1, ctx));
           for (const child of rest) {
             if (child.type === 'list') out.push(...this.mdBlock(child, style, depth + 1, ctx));
@@ -729,7 +795,14 @@ class Writer {
       classic: undefined,
       studio: undefined,
       academic: { top: single(look.ink, 8), bottom: single(look.ink, 8), left: none, right: none, insideHorizontal: none, insideVertical: none },
-      editorial: { top: single(look.ink, 12), bottom: single(look.border, 4), left: none, right: none, insideHorizontal: single(look.border, 4), insideVertical: none },
+      editorial: {
+        top: single(look.ink, 12),
+        bottom: single(look.border, 4),
+        left: none,
+        right: none,
+        insideHorizontal: single(look.border, 4),
+        insideVertical: none,
+      },
       terminal: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: single(look.border, 4) },
     }[look.name];
     const small = this.sz(cols > 5 ? look.body - 5 : look.body - 2);
@@ -808,11 +881,16 @@ class Writer {
         return [new TextRun({ break: 1 })];
       case 'link':
         return /^(https?:|mailto:)/i.test(n.url)
-          ? [new ExternalHyperlink({ link: n.url, children: this.inline(n.children, style) })]
+          ? [this.link(n.url, this.inline(n.children, { ...style, color: this.look.link }))]
           : this.inline(n.children, style);
       case 'image':
         return /^https?:/i.test(n.url)
-          ? [new ExternalHyperlink({ link: n.url, children: [new TextRun({ text: `[${n.alt ? this.tr.t('Image: {name}', { name: n.alt }) : this.tr.t('Image')}]`, style: 'Hyperlink' })] })]
+          ? [
+              new ExternalHyperlink({
+                link: n.url,
+                children: [new TextRun({ text: `[${n.alt ? this.tr.t('Image: {name}', { name: n.alt }) : this.tr.t('Image')}]`, style: 'Hyperlink' })],
+              }),
+            ]
           : [new TextRun(n.alt ?? '')];
       case 'footnoteReference':
         return [new TextRun({ text: String(this.footnote(n.identifier)), superScript: true })];
@@ -837,7 +915,11 @@ class Writer {
       color: s.color,
       size: s.size,
       ...(s.code
-        ? { font: MONO, size: Math.round((s.size ?? this.sz(this.look.body)) * 0.86), shading: { type: ShadingType.CLEAR, color: 'auto', fill: this.look.inlineFill } }
+        ? {
+            font: MONO,
+            size: Math.round((s.size ?? this.sz(this.look.body)) * 0.86),
+            shading: { type: ShadingType.CLEAR, color: 'auto', fill: this.look.inlineFill },
+          }
         : {}),
     };
   }
@@ -847,4 +929,3 @@ class Writer {
     return this.footnotes.get(id)!;
   }
 }
-

@@ -2,7 +2,21 @@ import type { PhrasingContent, RootContent, Table } from 'mdast';
 import { tex2typst } from 'tex2typst';
 import { isPullQuote, nestHeadings, parseMarkdown, plainText } from '../../markdown/parse';
 import { type Translator, translator } from '../../i18n';
-import { coverFacts, diagramAsset, documentLang, formatBytes, formatTime, hostname, isBrief, isRtl, messagePreview, RAGGED_LANGS, speaker, visualLength } from '../../model/filter';
+import {
+  coverFacts,
+  diagramAsset,
+  documentLang,
+  documentText,
+  formatBytes,
+  formatTime,
+  hostname,
+  isBrief,
+  isRtl,
+  messagePreview,
+  RAGGED_LANGS,
+  speaker,
+  visualLength,
+} from '../../model/filter';
 import { type PageLayout, pageLayout } from '../../model/page';
 import { FONTS, TINTS, wordAnchorRuns, type ReadingOptions } from '../../model/reading';
 import { SOURCES, type Block, type Conversation, type ExportOptions, type Message } from '../../model/types';
@@ -335,9 +349,7 @@ class Emitter {
       case 'reasoning':
         return `reasoning-block(${opt(b.title && this.tr.tm(b.title))}, {\n${this.markdown(b.text)}\n})`;
       case 'document': {
-        // Canvas documents usually repeat their name as a leading heading.
-        const content = b.content.replace(new RegExp(`^\\s*#{1,3}\\s+${escapeRegex(b.title.trim())}\\s*\\n`, 'i'), '');
-        const body = b.language ? this.code(b.language, b.content) : this.markdown(content);
+        const body = b.language ? this.code(b.language, b.content) : this.markdown(documentText(b));
         return `document-block(${tstr(this.tr.tm(b.title))}, {\n${body}\n})`;
       }
       case 'sources':
@@ -508,7 +520,12 @@ class Emitter {
     const widest = Array.from({ length: cols }, (_, i) => Math.min(120, column(i, visualLength)));
     const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
     if (sum(widest) <= room) return undefined;
-    const least = Array.from({ length: cols }, (_, i) => Math.min(16, column(i, (cell) => Math.max(0, ...cell.split(/\s+|(?<=[-/_])/).map(visualLength)))));
+    const least = Array.from({ length: cols }, (_, i) =>
+      Math.min(
+        16,
+        column(i, (cell) => Math.max(0, ...cell.split(/\s+|(?<=[-/_])/).map(visualLength))),
+      ),
+    );
     const spare = room - sum(least);
     if (spare < 0) return null;
     const wish = widest.map((w, i) => Math.max(0, w - least[i]));
@@ -588,10 +605,6 @@ const CELL_EDGES = 2.6;
 
 /** Tables with more columns than this are set smaller, and may use the margin. */
 const DENSE_COLUMNS = 5;
-
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function safeUrl(url: string): boolean {
   return /^(https?:|mailto:)/i.test(url);

@@ -37,7 +37,13 @@ describe('normalizeMath', () => {
 
   it('reads formulas between single dollar signs, as Claude, DeepSeek and Grok write them', () => {
     expect(inline('Here $h_i$ is the rate of machine $i$, and $\\mu$ the limit; it runs in $O(n)$ or $O(n \\log n)$, with $n-1$ steps and $p^2$.')).toEqual([
-      'h_i', 'i', '\\mu', 'O(n)', 'O(n \\log n)', 'n-1', 'p^2',
+      'h_i',
+      'i',
+      '\\mu',
+      'O(n)',
+      'O(n \\log n)',
+      'n-1',
+      'p^2',
     ]);
     expect(inline('**$x = 1$**, ($a+b$), $\\text{speed limit} = 3$')).toEqual(['x = 1', 'a+b', '\\text{speed limit} = 3']);
   });

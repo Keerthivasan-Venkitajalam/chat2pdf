@@ -178,6 +178,13 @@ export function documentLang(conv: Conversation): string {
   return best;
 }
 
+/** A canvas document's text without a leading heading that repeats its title, which most have. */
+export function documentText(b: Extract<Block, { type: 'document' }>): string {
+  const [first, rest] = b.content.trimStart().split(/\n([\s\S]*)/, 2);
+  const heading = /^#{1,3}\s+(.*?)\s*#*\s*$/.exec(first)?.[1];
+  return heading?.toLowerCase() === b.title.trim().toLowerCase() ? (rest ?? '') : b.content;
+}
+
 /** Languages written from right to left, among those documentLang() can tell. */
 export const isRtl = (lang: string): boolean => lang === 'ar' || lang === 'he';
 

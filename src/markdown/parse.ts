@@ -78,7 +78,11 @@ function looksLikeMath(inner: string): boolean {
   if (/[A-Za-z]{4,}/.test(bare)) return false;
   if (/\\[A-Za-z]|[\^_=<>≤≥≠≈∈{}]/.test(inner)) return true;
   if (/^\d+(\.\d+)?$/.test(inner)) return true;
-  return /^[A-Za-z\d\s+\-*/().,:!|'[\]]+$/.test(inner) && /[A-Za-z]/.test(inner) && !/[A-Za-z]{2,}/.test(inner.replace(/\b(?:log|ln|sin|cos|tan|max|min|mod|exp|gcd)\b/g, ''));
+  return (
+    /^[A-Za-z\d\s+\-*/().,:!|'[\]]+$/.test(inner) &&
+    /[A-Za-z]/.test(inner) &&
+    !/[A-Za-z]{2,}/.test(inner.replace(/\b(?:log|ln|sin|cos|tan|max|min|mod|exp|gcd)\b/g, ''))
+  );
 }
 
 /** Indentation that keeps an inserted block inside the current list item or quote. */

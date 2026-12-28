@@ -29,7 +29,9 @@ export function lookCss(opts: LookOptions): string {
 function syntaxCss(rules: string[][] | undefined, prefix: string): string {
   return (rules ?? [])
     .flatMap(([scope, colour, style]) =>
-      (HLJS_SCOPES[scope] ?? []).map((c) => `${prefix} .hljs-${c}{color:${colour};font-style:${style === 'italic' ? 'italic' : 'normal'};font-weight:${style === 'bold' ? 700 : 400}}`),
+      (HLJS_SCOPES[scope] ?? []).map(
+        (c) => `${prefix} .hljs-${c}{color:${colour};font-style:${style === 'italic' ? 'italic' : 'normal'};font-weight:${style === 'bold' ? 700 : 400}}`,
+      ),
     )
     .join('');
 }
@@ -80,6 +82,7 @@ function themedCss(light: Theme, dark: Theme, { reading: r }: LookOptions): stri
 .themed .avatar{display:none}
 .themed .user .body{padding:0;border:0;border-radius:0;background:none}
 .themed h1{text-wrap:balance}
+.themed .anchor{width:0;margin:0}
 .themed .code,.themed .reasoning,.themed .document,.themed .attachment,.themed img,.themed .missing,.themed .copy,.themed :not(pre)>code{border-radius:0}
 .themed code{font-size:var(--mono)}.themed pre code{font-size:var(--mono)}
 .themed .toc-title{font-family:var(--label);text-transform:none;letter-spacing:0;font-size:1em;color:var(--ink)}
@@ -101,7 +104,7 @@ const LAYOUTS: Record<Theme['look'], string> = {
 .academic .who .name{font-weight:400;font-variant:small-caps;letter-spacing:.045em;font-size:1.12em}
 .academic .user .who::before{content:counter(q);font-weight:700}
 .academic .who time,.academic .tag{font-style:italic;border:0;padding:0}
-.academic .who .name{margin-inline-end:auto}.academic .anchor{margin-inline-start:0}
+.academic .who .name{margin-inline-end:auto}
 .academic .user .body{padding-inline:1.6em}.academic:not(.bold-emph) .brief{font-style:italic}
 .academic .md>p+p,.academic .plain>p+p{margin-top:-.75em;text-indent:1.3em}
 .academic blockquote{border:0;margin-inline:1.8em;padding:0;color:inherit}
@@ -126,7 +129,7 @@ const LAYOUTS: Record<Theme['look'], string> = {
 .editorial .who{font-family:var(--label);font-size:.84em}.editorial .who .name{font-family:inherit;font-weight:700}.editorial .tag{border:0;padding:0}
 .editorial .brief{font-size:1.5em;line-height:1.2;font-weight:600;letter-spacing:-.008em;text-wrap:pretty}.editorial .brief b.wa{font-weight:inherit}
 .editorial .md h3{font-size:1.55em;font-weight:600;letter-spacing:-.008em}.editorial .md h4,.editorial .md h5,.editorial .md h6{font-family:var(--label);font-weight:700}
-.editorial ul>li::marker,.editorial ol>li::marker{color:var(--accent)}.editorial .md ul{list-style:"–  "}
+.editorial ul>li::marker,.editorial ol>li::marker{color:var(--accent)}.editorial .md ul:not(.contains-task-list){list-style:"–  "}
 .editorial blockquote{border-inline-start:2px solid var(--accent);padding-inline-start:1.1em}
 .editorial blockquote.pull{font-size:1.35em;line-height:1.3;color:var(--ink)}.editorial:not(.bold-emph) blockquote.pull{font-style:italic}
 .editorial hr{border:0;border-top:1px solid var(--border);margin:1.6em 0}
@@ -136,7 +139,7 @@ const LAYOUTS: Record<Theme['look'], string> = {
 .editorial .reasoning{border:0;border-inline-start:2px solid var(--border);background:none;padding:.1rem 1.1em}.editorial .reasoning summary{font-family:var(--label)}
 .editorial .document{border:0;border-top:2.5px solid var(--ink);border-bottom:1px solid var(--border);padding:.4rem 0 .9rem}.editorial .document>h3{font-size:1.4em}
 .editorial .attachment{border:0;background:var(--subtle)}
-@media (min-width:46rem){.editorial .turn{display:grid;grid-template-columns:7rem minmax(0,1fr);column-gap:1.5rem}.editorial .who{flex-direction:column;align-items:flex-start;gap:.15rem;margin:.3em 0 0}.editorial .anchor{margin:0}}
+@media (min-width:46rem){.editorial .turn{display:grid;grid-template-columns:7rem minmax(0,1fr);column-gap:1.5rem}.editorial .who{flex-direction:column;align-items:flex-start;gap:.15rem;margin:.3em 0 0}}
 @media print{.editorial .turn{display:block}.editorial .who{flex-direction:row;gap:.8rem}}`,
   // Titled frames, as text-mode programs draw them.
   terminal: `
@@ -146,13 +149,13 @@ const LAYOUTS: Record<Theme['look'], string> = {
 .terminal .toc-title{color:var(--accent)}
 .terminal .turn{margin-bottom:2rem}
 .terminal .who{font-size:1em}.terminal .who::before,.terminal .who::after{content:"";border-top:1px solid;width:1rem;opacity:.55}.terminal .who::after{flex:1;order:1}
-.terminal .who .name{font-weight:700}.terminal .tag,.terminal .who time{order:2;border:0;padding:0}.terminal .anchor{order:3;margin:0}
+.terminal .who .name{font-weight:700}.terminal .tag,.terminal .who time{order:2;border:0;padding:0}.terminal .anchor{order:3}
 .terminal .user .body{padding-inline:1.6rem}
 .terminal .md :is(h3,h4,h5,h6)::before{color:var(--muted);content:"# " / ""}.terminal .md h4::before{content:"## " / ""}.terminal .md h5::before{content:"### " / ""}.terminal .md h6::before{content:"#### " / ""}
 .terminal.minimal .md :is(h3,h4,h5,h6)::before{content:none}
 .terminal .md h3{color:var(--accent);font-size:1.15em}.terminal .md h4{font-size:1em}
-.terminal ul>li::marker,.terminal ol>li::marker{color:var(--accent);font-weight:700}.terminal .md ul{list-style:"-  "}
-.terminal .contains-task-list{list-style:none;padding-inline-start:0}
+.terminal ul>li::marker,.terminal ol>li::marker{color:var(--accent);font-weight:700}.terminal .md ul:not(.contains-task-list){list-style:"-  "}
+.terminal .toc ol{padding-inline-start:2.2em}
 .terminal input[type=checkbox]{appearance:none;font:inherit;margin:0 .6em 0 0;color:var(--muted)}.terminal input[type=checkbox]::before{content:"[ ]"}.terminal input[type=checkbox]:checked{color:var(--accent)}.terminal input[type=checkbox]:checked::before{content:"[x]"}
 .terminal blockquote{border-inline-start:2px solid var(--accent)}
 .terminal hr{border:0;border-top:1px dashed var(--border);margin:1.4em 0}
