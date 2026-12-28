@@ -3,15 +3,28 @@ import { runBatch } from '@/batch';
 import { siteIcon, svgDataUrl } from '@/brand';
 import { runExport } from '@/engine/run';
 import { type BatchItem, type Skipped, zipBatch } from '@/export/batch';
+import { locale, pickLocale, RTL, setLocale, t, tm, translatePage, translator } from '@/i18n';
+import { LOOKS } from '@/model/looks';
 import { PROFILES, type Profile } from '@/model/reading';
 import { storedOptions } from '@/model/stored-options';
 import { type ExportOptions, type Format, SOURCES } from '@/model/types';
+import { drawLooks, drawSample, paintLooks } from '@/ui/looks';
 
 // A page of its own, not part of the popup: browsers close a popup when a file dialog opens.
 // Everything runs here, engine included, so nothing needs a ChatGPT or Claude tab.
 
 /** True in the web version (src/web), which has no popup and offers sample chats. */
 const web = 'web' in document.documentElement.dataset;
+
+// In the browser's language, like the popup. ?lang=ja picks one, for screenshots and tests.
+const forced = new URLSearchParams(location.search).get('lang');
+setLocale(pickLocale(forced ? [forced] : (navigator.languages ?? [navigator.language])));
+document.documentElement.lang = locale();
+if (RTL.has(locale())) document.documentElement.dir = 'rtl';
+document.title = `${t('Export your whole history')} – Chat2PDF`;
+translatePage(document.body);
+/** Dates and numbers: as the page's language writes them, or as the browser does when the page is in English. */
+const region = locale() === 'en' ? undefined : locale();
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const form = $<HTMLFormElement>('work');
@@ -24,7 +37,9 @@ const when = $<HTMLSelectElement>('when');
 const PART_BYTES = 250 * 1024 * 1024;
 const PART_CHATS = 500;
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const number = (n: number) => n.toLocaleString(region);
+const chatCount = (n: number) => (n === 1 ? t('1 chat') : t('{n} chats', { n: number(n) }));
+const messageCount = (n: number) => (n === 1 ? t('1 message') : t('{n} messages', { n: number(n) }));
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: Array<Node | string>): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
   Object.assign(e, props);
@@ -47,7 +62,7 @@ async function openFiles(files: File[]) {
   opening.hidden = false;
   $('drop').classList.add('busy');
   const say = (found: number, fraction: number) => {
-    opening.querySelector('p')!.textContent = found ? `Reading… ${plural(found, 'chat')} so far` : 'Reading the file…';
+    opening.querySelector('p')!.textContent = found ? t('Reading… {n} chats so far', { n: number(found) }) : t('Reading the file…');
     opening.querySelector<HTMLElement>('.bar')!.style.width = `${Math.round(fraction * 100)}%`;
   };
   say(0, 0.02);
@@ -55,7 +70,7 @@ async function openFiles(files: File[]) {
     archive = await openArchive(files, say);
     showArchive(archive);
   } catch (e) {
-    problem.textContent = e instanceof Error ? e.message : String(e);
+    problem.textContent = tm(e instanceof Error ? e.message : String(e));
     problem.hidden = false;
   }
   opening.hidden = true;
@@ -105,24 +120,28 @@ $('another').addEventListener('click', () => {
 
 // ---------- the list ----------
 
-const siteNames = (chats: ArchiveChat[]) =>
-  (['chatgpt', 'claude'] as const)
-    .filter((s) => chats.some((c) => c.source === s))
-    .map((s) => SOURCES[s].name)
-    .join(' and ');
+const siteNames = (chats: ArchiveChat[]) => {
+  const names = (['chatgpt', 'claude'] as const).filter((s) => chats.some((c) => c.source === s)).map((s) => SOURCES[s].name);
+  return new Intl.ListFormat(locale(), { type: 'conjunction' }).format(names);
+};
 const year = (c: ArchiveChat) => (c.updated ? new Date(c.updated).getFullYear() : undefined);
 
 function showArchive({ chats, unreadable }: Archive) {
   $('start').hidden = true;
   form.hidden = false;
-  $('summary').textContent = plural(chats.length, 'chat');
+  $('summary').textContent = chatCount(chats.length);
   const sites = siteNames(chats);
-  const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(region, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
   const [first, last] = [day(chats.findLast((c) => c.updated)?.updated), day(chats[0].updated)];
-  $('about').textContent =
-    `From ${sites}${first ? (first === last ? `, ${first}` : `, ${first} to ${last}`) : ''}.${unreadable ? ` ${plural(unreadable, 'chat')} could not be read.` : ''}`;
+  const about = !first
+    ? t('From {sites}.', { sites })
+    : first === last
+      ? t('From {sites}, {date}.', { sites, date: first })
+      : t('From {sites}, {from} to {to}.', { sites, from: first, to: last });
+  const lost = unreadable === 1 ? t('1 chat could not be read.') : t('{n} chats could not be read.', { n: number(unreadable) });
+  $('about').textContent = unreadable ? `${about} ${lost}` : about;
   const years = [...new Set(chats.map(year))].filter((y) => y !== undefined);
-  when.replaceChildren(el('option', { value: '' }, 'All years'), ...years.map((y) => el('option', { value: String(y) }, String(y))));
+  when.replaceChildren(el('option', { value: '' }, t('All years')), ...years.map((y) => el('option', { value: String(y) }, String(y))));
   when.hidden = years.length < 2;
   search.value = '';
   showList();
@@ -144,7 +163,7 @@ function showList() {
   list.replaceChildren();
   list.scrollTop = 0;
   addRows();
-  if (!hits.length) list.append(el('li', { className: 'empty' }, 'No chats match.'));
+  if (!hits.length) list.append(el('li', { className: 'empty' }, t('No chats match.')));
   updateCount();
 }
 
@@ -155,12 +174,12 @@ function addRows() {
   list.querySelector('.more')?.remove();
   const from = list.childElementCount;
   for (const { chat, excerpt } of hits.slice(from, from + ROWS)) {
-    const date = chat.updated ? new Date(chat.updated).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const date = chat.updated ? new Date(chat.updated).toLocaleDateString(region, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
     const text = el(
       'span',
       { className: 'text' },
       el('b', {}, ...marked(chat.title)),
-      el('small', {}, ...(excerpt ? marked(excerpt) : [plural(chat.messages, 'message')])),
+      el('small', {}, ...(excerpt ? marked(excerpt) : [messageCount(chat.messages)])),
     );
     list.append(
       el(
@@ -174,7 +193,7 @@ function addRows() {
           text,
           el('time', { dateTime: chat.updated ?? '' }, date),
         ),
-        el('button', { type: 'button', className: 'read', value: chat.id, title: 'Open this chat in a new tab' }, 'Read'),
+        el('button', { type: 'button', className: 'read', value: chat.id, title: t('Open this chat in a new tab') }, t('Read')),
       ),
     );
   }
@@ -187,20 +206,20 @@ function addRows() {
 
 function updateCount() {
   const total = archive?.chats.length ?? 0;
-  $('count').textContent =
-    `${shown.length === total ? plural(total, 'chat') : `${shown.length.toLocaleString()} of ${plural(total, 'chat')}`}${selected.size ? `, ${selected.size.toLocaleString()} selected` : ''}`;
+  const listed = shown.length === total ? chatCount(total) : t('{n} of {total} chats', { n: number(shown.length), total: number(total) });
+  $('count').textContent = selected.size ? `${listed} · ${t('{n} selected', { n: number(selected.size) })}` : listed;
   if (running) return;
   $('hint').hidden = $('status').dataset.state === 'done';
   button.disabled = !selected.size;
-  button.textContent = selected.size ? `Export ${plural(selected.size, 'chat')}` : 'Export';
+  button.textContent = !selected.size ? t('Export') : selected.size === 1 ? t('Export 1 Chat') : t('Export {n} Chats', { n: number(selected.size) });
   $('hint').textContent =
     selected.size > PART_CHATS
-      ? `Saved as several ZIPs of up to ${PART_CHATS} chats, each with an index page.`
+      ? t('Saved as several ZIPs of up to {max} chats, each with an index page.', { max: PART_CHATS })
       : selected.size > 1
-        ? 'Saved as one ZIP with an index page.'
+        ? t('Saved as one ZIP with an index page.')
         : web
           ? ''
-          : 'Fonts, spacing and colours follow the settings in the toolbar popup.';
+          : t('Fonts, spacing and colours follow the settings in the toolbar popup.');
 }
 
 list.addEventListener('change', (e) => {
@@ -220,13 +239,13 @@ async function readChat(id: string) {
   if (!archive || !chat) return;
   const tab = open('about:blank'); // now, while this still counts as a click
   try {
-    const out = await runExport(await archive.load(chat), { ...options, format: 'html' }, () => {});
+    const out = await runExport(await archive.load(chat), { ...options, locale: locale(), format: 'html' }, () => {});
     const url = URL.createObjectURL(new Blob([out.bytes as BlobPart], { type: out.mimeType }));
     if (tab) tab.location.href = url;
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (err) {
     tab?.close();
-    report(err instanceof Error ? err.message : String(err), undefined, 'error');
+    report(tm(err instanceof Error ? err.message : String(err)), undefined, 'error');
   }
 }
 // "Select all" means the chats shown, so a search can be selected in one go.
@@ -264,8 +283,15 @@ async function loadSettings() {
   field('profile').value = options.reading.profile;
   showSettingsFor(options.format);
 }
+const looks = form.querySelector('.looks')!;
+drawLooks(looks);
 function showSettingsFor(format: Format) {
   for (const row of form.querySelectorAll<HTMLElement>('[data-formats]')) row.hidden = !row.dataset.formats!.split(' ').includes(format);
+  // Word files are always light.
+  const theme = format === 'docx' ? 'light' : options.theme;
+  $('look-help').textContent = t(LOOKS[options.look ?? 'classic'].description);
+  paintLooks(looks, { ...options, theme });
+  drawSample($('preview'), { ...options, theme }, t('You'));
 }
 form.addEventListener('change', async (e) => {
   const target = e.target as HTMLInputElement;
@@ -301,18 +327,18 @@ form.addEventListener('submit', async (e) => {
   if (running) {
     stopping = true;
     button.disabled = true;
-    button.textContent = 'Stopping…';
+    button.textContent = t('Stopping…');
     return;
   }
   if (!archive || !selected.size) return;
   const from = archive;
   const chosen = from.chats.filter((c) => selected.has(c.id));
-  const settings = { ...options };
+  const settings = { ...options, locale: locale() };
   const site = siteNames(chosen);
   running = true;
   $('hint').hidden = true;
   stopping = false;
-  button.textContent = chosen.length > 1 ? 'Stop and save' : 'Exporting…';
+  button.textContent = chosen.length > 1 ? t('Stop and Save') : t('Exporting…');
   button.disabled = chosen.length === 1;
   $<HTMLButtonElement>('another').disabled = true;
 
@@ -320,8 +346,9 @@ form.addEventListener('submit', async (e) => {
   let size = 0;
   let parts = 0;
   const files: string[] = [];
+  let saved = '';
   const saveZip = (skipped: Skipped[], final: boolean) => {
-    const zip = zipBatch(items, skipped, site);
+    const zip = zipBatch(items, skipped, site, new Date(), translator(locale()));
     parts++;
     const name = final && parts === 1 ? zip.filename : zip.filename.replace(/\.zip$/, `, part ${parts}.zip`);
     save(zip.bytes, name, 'application/zip');
@@ -340,28 +367,28 @@ form.addEventListener('submit', async (e) => {
         const out = await runExport(conv, settings, step);
         if (chosen.length === 1) {
           save(out.bytes, out.filename, out.mimeType);
-          files.push([out.filename, ...out.notes].join(' · '));
+          saved = tm(`Saved ${out.filename}${out.notes.length ? ` (${out.notes.join('; ')})` : ''}`);
           return;
         }
         items.push({ chat, filename: out.filename, bytes: out.bytes, notes: out.notes });
         size += out.bytes.length;
         if (size > PART_BYTES || items.length >= PART_CHATS) saveZip([], false);
       },
-      report: (message, fraction) => report(chosen.length === 1 ? message.replace(/^Chat 1 of 1: /, '') : message, fraction),
+      report: (message, fraction) => report(tm(chosen.length === 1 ? message.replace(/^Chat 1 of 1: /, '') : message), fraction),
       stopped: () => stopping,
       sleep: breathe, // nothing is fetched, so there is no site to be gentle with
     });
     if (!done) throw new Error(skipped[0]?.reason ?? 'Nothing was exported.');
     if (chosen.length > 1 && (items.length || skipped.length)) saveZip(skipped, true);
-    const missed = skipped.length ? ` ${plural(skipped.length, 'chat')} ${skipped.length === 1 ? 'was' : 'were'} left out; the index says why.` : '';
-    report(
-      chosen.length === 1 ? `Saved ${files[0]}` : `Saved ${plural(done, 'chat')} in ${files.length === 1 ? files[0] : plural(files.length, 'ZIP')}.${missed}`,
-      1,
-      'done',
-    );
+    if (chosen.length > 1) {
+      saved = files.length === 1 ? tm(`Saved ${files[0]}`) : t('Saved {n} chats in {parts} ZIPs.', { n: number(done), parts: number(files.length) });
+      if (skipped.length)
+        saved += ` ${skipped.length === 1 ? t('1 chat was left out; the index says why.') : t('{n} chats were left out; the index says why.', { n: number(skipped.length) })}`;
+    }
+    report(saved, 1, 'done');
   } catch (err) {
     console.error('[Chat2PDF] archive export failed', err);
-    report(err instanceof Error ? err.message : String(err), undefined, 'error');
+    report(tm(err instanceof Error ? err.message : String(err)), undefined, 'error');
   }
   running = false;
   $<HTMLButtonElement>('another').disabled = false;

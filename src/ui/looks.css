@@ -1,0 +1,336 @@
+/* The small pages to choose a look from, and the sample that follows the settings (looks.ts).
+   Colours arrive as --p-* properties, from the same palettes the exports use. */
+.looks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.looks label {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  cursor: pointer;
+  text-align: center;
+}
+.looks input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.looks svg {
+  display: block;
+  width: 100%;
+  border-radius: 5px;
+  background: var(--p-page);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.16),
+    0 1px 3px rgba(0, 0, 0, 0.1);
+  transition:
+    background-color 0.25s,
+    box-shadow 0.2s;
+}
+@media (prefers-color-scheme: dark) {
+  .looks svg {
+    box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.22);
+  }
+}
+.looks label:hover svg {
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.16),
+    0 3px 9px rgba(0, 0, 0, 0.18);
+}
+.looks input:checked + svg {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px var(--blue);
+}
+.looks input:focus-visible + svg {
+  outline: 3px solid color-mix(in srgb, var(--blue) 45%, transparent);
+  outline-offset: 5px;
+}
+.looks span {
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--p-label-colour, var(--fg));
+  opacity: 0.75;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.looks input:checked ~ span {
+  font-weight: 600;
+  opacity: 1;
+}
+.looks rect,
+.looks text {
+  transition: fill 0.25s;
+}
+.looks .c-ink {
+  fill: var(--p-ink);
+}
+.looks .c-muted {
+  fill: color-mix(in srgb, var(--p-muted) 62%, var(--p-page));
+}
+.looks .c-border {
+  fill: var(--p-border);
+}
+.looks .c-raised {
+  fill: color-mix(in srgb, var(--p-raised) 80%, var(--p-border));
+}
+.looks .c-accent {
+  fill: var(--p-accent);
+}
+.looks .c-user {
+  fill: var(--p-user);
+}
+.looks .frame {
+  fill: none;
+  stroke: var(--p-border);
+  stroke-width: 0.7;
+}
+.looks text {
+  fill: var(--p-ink);
+}
+.looks text.classic {
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-weight: 700;
+}
+.looks text.studio {
+  font-family: "Inter", sans-serif;
+  font-weight: 600;
+}
+.looks text.academic,
+.looks text.numeral {
+  font-family: "Libertinus Serif", serif;
+}
+.looks text.academic {
+  text-anchor: middle;
+}
+.looks text.numeral {
+  font-weight: 700;
+}
+.looks text.editorial {
+  font-family: "Source Serif 4", serif;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.looks text.mono {
+  font-family: "JetBrains Mono", monospace;
+}
+.looks text.strong {
+  font-weight: 700;
+}
+.looks text.user {
+  fill: var(--p-user);
+}
+.looks text.accent {
+  fill: var(--p-accent);
+}
+
+/* ---------- the sample ---------- */
+.preview {
+  padding: 12px 14px 13px;
+  border-radius: 9px;
+  color: var(--p-ink);
+  background: var(--p-page);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.12),
+    0 2px 6px rgba(0, 0, 0, 0.06);
+  overflow-wrap: anywhere;
+  direction: ltr;
+  text-align: left;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+@media (prefers-color-scheme: dark) {
+  .preview {
+    box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.2);
+  }
+}
+.preview p {
+  max-width: var(--p-measure);
+  margin: 0;
+}
+.preview .who {
+  margin-bottom: 2px;
+  font-family: var(--p-label);
+  font-size: 0.86em;
+  font-weight: 700;
+  color: var(--p-accent);
+}
+.preview .who.user {
+  color: var(--p-user);
+}
+.preview .question {
+  margin-bottom: 0.7em;
+}
+.preview code {
+  display: block;
+  margin-top: 0.6em;
+  padding: 0.4em 0.7em;
+  border-radius: 6px;
+  background: var(--p-raised);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.82em;
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+.preview.minimal .who::after {
+  content: ":";
+}
+.preview.look-classic:not(.minimal) .question {
+  padding: 0.3em 0.7em;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--p-user) 9%, transparent);
+}
+.preview.look-studio .who {
+  font-size: 0.74em;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.preview.look-academic .who {
+  font-size: 1em;
+  font-weight: 400;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: inherit;
+}
+.preview.look-academic .who.user::before {
+  content: "1";
+  margin-inline-end: 0.5em;
+  font-weight: 700;
+}
+.preview.look-academic .question {
+  padding-inline: 1.3em;
+}
+.preview.look-academic:not(.minimal) .question {
+  font-style: italic;
+}
+.preview.look-academic code {
+  padding-inline: 0;
+  border-block: 1px solid var(--p-border);
+  border-radius: 0;
+  background: none;
+}
+.preview.look-editorial .who.user {
+  padding-top: 0.5em;
+  border-top: 1.5px solid var(--p-ink);
+}
+.preview.look-editorial .question {
+  font-size: 1.42em;
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+}
+.preview.look-editorial code {
+  border-radius: 0;
+}
+.preview.look-terminal .who {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  font-size: 1em;
+}
+.preview.look-terminal .who::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentcolor;
+  opacity: 0.55;
+}
+.preview.look-terminal code {
+  border: 1px solid var(--p-border);
+  border-radius: 0;
+  background: none;
+  font-size: 0.95em;
+}
+
+/* ---------- fonts, each loaded when something on the page uses it ---------- */
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/web/source-serif-4-latin-opsz-normal.woff2") format("woff2");
+  font-weight: 200 900;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/web/source-serif-4-latin-wght-italic.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: italic;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/web/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/web/jetbrains-mono-latin-400-italic.woff2") format("woff2");
+  font-style: italic;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/web/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+}
+@font-face {
+  font-family: "Inter Tight";
+  src: url("/fonts/web/inter-tight-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+}
+@font-face {
+  font-family: "Lexend";
+  src: url("/fonts/Lexend-Regular.ttf");
+}
+@font-face {
+  font-family: "Lexend";
+  src: url("/fonts/Lexend-Bold.ttf");
+  font-weight: 700;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("/fonts/AtkinsonHyperlegible-Regular.ttf");
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("/fonts/AtkinsonHyperlegible-Bold.ttf");
+  font-weight: 700;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("/fonts/AtkinsonHyperlegible-Italic.ttf");
+  font-style: italic;
+}
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("/fonts/OpenDyslexic-Regular.otf");
+}
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("/fonts/OpenDyslexic-Bold.otf");
+  font-weight: 700;
+}
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("/fonts/OpenDyslexic-Italic.otf");
+  font-style: italic;
+}
+@font-face {
+  font-family: "Libertinus Serif";
+  src: url("/fonts/LibertinusSerif-Regular.otf");
+}
+@font-face {
+  font-family: "Libertinus Serif";
+  src: url("/fonts/LibertinusSerif-Bold.otf");
+  font-weight: 700;
+}
+@font-face {
+  font-family: "Libertinus Serif";
+  src: url("/fonts/LibertinusSerif-Italic.otf");
+  font-style: italic;
+}

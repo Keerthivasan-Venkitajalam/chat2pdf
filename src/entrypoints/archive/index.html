@@ -36,7 +36,7 @@
             <p>Open Settings, then Privacy, and choose Export data. Anthropic emails you a link to the ZIP.</p>
           </section>
         </div>
-        <p class="fine">The file is read on this computer and never uploaded. <a href="/licenses.txt" target="_blank">Open-source licences</a></p>
+        <p class="fine"><span>The file is read on this computer and never uploaded.</span> <a href="/licenses.txt" target="_blank">Open-source licences</a></p>
       </section>
 
       <form id="work" hidden>
@@ -74,6 +74,17 @@
                 <option value="txt">Plain text</option>
               </select></label
             >
+            <div class="look" data-formats="pdf docx html">
+              <fieldset class="looks" aria-label="Look">
+                <label><input type="radio" name="look" value="classic" /><span>Classic</span></label>
+                <label><input type="radio" name="look" value="studio" /><span>Studio</span></label>
+                <label><input type="radio" name="look" value="academic" /><span>Academic</span></label>
+                <label><input type="radio" name="look" value="editorial" /><span>Editorial</span></label>
+                <label><input type="radio" name="look" value="terminal" /><span>Terminal</span></label>
+              </fieldset>
+              <p class="fine" id="look-help"></p>
+              <section id="preview" class="preview" aria-label="Preview of the look and the reading settings"></section>
+            </div>
             <label class="row" data-formats="pdf docx html"
               ><span>Reading style</span>
               <select name="profile">
@@ -84,13 +95,6 @@
                 <option value="visual-stress">Visual stress</option>
                 <option value="calm">Calm &amp; minimal</option>
                 <option value="custom" hidden>Custom (set in the popup)</option>
-              </select></label
-            >
-            <label class="row" data-formats="pdf docx html"
-              ><span>Look</span>
-              <select name="look">
-                <option value="classic">Classic</option>
-                <option value="studio">Studio</option>
               </select></label
             >
             <label class="row" data-formats="pdf html"
@@ -105,6 +109,7 @@
               <select name="paper">
                 <option value="a4">A4</option>
                 <option value="us-letter">Letter</option>
+                <option value="phone">Phone</option>
               </select></label
             >
             <label class="row"><span>Your questions</span><input type="checkbox" class="switch" name="includeQuestions" /></label>

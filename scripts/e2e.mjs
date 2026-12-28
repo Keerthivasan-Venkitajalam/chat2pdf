@@ -638,7 +638,7 @@ try {
   await find('token bucket');
   await archive.locator('#list input').first().check();
   await archive.selectOption('select[name="format"]', 'pdf');
-  check((await archive.textContent('#export')) === 'Export 2 chats', 'the choice is kept across searches');
+  check((await archive.textContent('#export')) === 'Export 2 Chats', 'the choice is kept across searches');
   let download = archive.waitForEvent('download', { timeout: 120_000 });
   await archive.click('#export');
   const both = await download;

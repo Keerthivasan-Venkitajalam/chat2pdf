@@ -1,10 +1,14 @@
 import { base64Chunks, concatBytes, EXPORT_PORT, fromBase64, type PortIn, type PortOut } from '../messaging';
 import { type BatchItem, zipBatch } from '../export/batch';
+import { pickLocale, translator } from '../i18n';
 import type { ChatSummary, Conversation, ExportOptions } from '../model/types';
 import { runExport } from './run';
 
 /** How a finished file reaches the user's disk. Returns false to fall back to saving from the page. */
 export type SaveFile = (bytes: Uint8Array, mimeType: string, filename: string) => Promise<boolean>;
+
+/** The popup names the language of the document's own words; the keyboard shortcut leaves it to the browser's. */
+const browserLocale = () => pickLocale(navigator.languages ?? [navigator.language]) ?? 'en';
 
 /**
  * Accepts export jobs from content scripts over a runtime port and runs them.
@@ -29,6 +33,7 @@ export function startEngineHost(save: SaveFile, onActivity: (active: number) => 
     const collected: BatchItem[] = [];
     // A batch keeps the engine alive between chats, while the page reads the next one.
     let batch = false;
+    let locale: string | undefined;
     const endBatch = () => {
       if (batch) onActivity(--active);
       batch = false;
@@ -48,7 +53,8 @@ export function startEngineHost(save: SaveFile, onActivity: (active: number) => 
     port.onMessage.addListener(async (raw) => {
       const msg = raw as PortIn;
       if (msg.kind === 'begin') {
-        job = { options: msg.options, conversation: msg.conversation, chat: msg.chat };
+        locale = msg.options.locale ?? browserLocale();
+        job = { options: { ...msg.options, locale }, conversation: msg.conversation, chat: msg.chat };
         chunks = new Map();
         if (msg.chat && !batch) {
           batch = true;
@@ -61,7 +67,7 @@ export function startEngineHost(save: SaveFile, onActivity: (active: number) => 
       } else if (msg.kind === 'finish') {
         try {
           post({ kind: 'progress', message: 'Packing the ZIP…', fraction: 0.97 });
-          const zip = zipBatch(collected, msg.skipped, msg.site);
+          const zip = zipBatch(collected, msg.skipped, msg.site, new Date(), translator(locale));
           await deliver({ ...zip, mimeType: 'application/zip' }, []);
         } catch (e) {
           post({ kind: 'error', message: e instanceof Error ? e.message : String(e) });

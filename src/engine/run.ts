@@ -11,7 +11,7 @@ import { themeFor } from '../model/looks';
 import { FONTS } from '../model/reading';
 import type { Conversation, ExportOptions } from '../model/types';
 import { drawDiagrams } from './diagrams';
-import { browserFontCache, BUNDLED_FONTS, LOOK_FONTS, loadScriptFonts, WEB_FONTS } from './fonts';
+import { browserFontCache, BUNDLED_FONTS, LOOK_FONTS, labelLocale, loadScriptFonts, WEB_FONTS } from './fonts';
 import { convertToPng, rasteriseSvg } from './images';
 import { renderPdf, type TypstCompilerLike } from './pdf';
 
@@ -109,21 +109,24 @@ export async function runExport(conv: Conversation, options: ExportOptions, onPr
 
   if (options.format === 'docx') {
     onProgress('Writing Word document…', 0.6);
-    // Embed the reading font so the document looks the same on computers without it.
-    const files = FONTS[options.reading.font].files;
+    // Embed the fonts so the document looks the same on computers without them.
+    const theme = themeFor(options);
     const load = async (name?: string) => (name ? loadFont(name) : undefined);
+    const files = theme?.ownFonts ? theme.files : FONTS[options.reading.font].files;
     const fontFiles = {
-      regular: (await load(files.regular))!,
+      regular: await loadFont(files.regular),
       bold: await load(files.bold),
       italic: await load(files.italic),
       boldItalic: await load(files.boldItalic),
     };
+    const labelFiles =
+      theme?.ownFonts && theme.fonts.label === 'Inter' ? { regular: await loadFont('Inter-Regular.ttf'), bold: await loadFont('Inter-Bold.ttf') } : undefined;
     const monoFiles = {
       regular: await loadFont('JetBrainsMono-Regular.ttf'),
       bold: await loadFont('JetBrainsMono-Bold.ttf'),
       italic: await loadFont('JetBrainsMono-Italic.ttf'),
     };
-    const { bytes, fallbacks } = await renderDocx(filtered, options, { convertImage: convertToPng, fontFiles, monoFiles, rasterise: rasteriseSvg });
+    const { bytes, fallbacks } = await renderDocx(filtered, options, { convertImage: convertToPng, fontFiles, monoFiles, labelFiles, rasterise: rasteriseSvg });
     if (fallbacks.math) notes.push(`${fallbacks.math} formula${fallbacks.math > 1 ? 's' : ''} kept as LaTeX source`);
     if (fallbacks.images) notes.push(`${fallbacks.images} image${fallbacks.images > 1 ? 's' : ''} could not be embedded`);
     return {
@@ -139,17 +142,19 @@ export async function runExport(conv: Conversation, options: ExportOptions, onPr
   const lookFonts = ((theme && LOOK_FONTS[theme.look]) ?? []).filter((f) => theme?.ownFonts || f.includes('Math'));
   let families: string[] = [];
   let extra: Uint8Array[] = [];
+  let scripts: string[] = [];
   if (options.extraFonts) {
     const loaded = await loadScriptFonts(conversationText(filtered), fetch, browserFontCache(), !!theme?.serif && theme.ownFonts);
     families = loaded.families;
     extra = loaded.fonts;
+    scripts = loaded.scripts;
     if (families.length) onProgress(`Loaded fonts for ${loaded.scripts.join(', ')}`, 0.4);
     if (loaded.failed.length) notes.push(`Could not download fonts for ${loaded.failed.join(', ')}`);
   }
 
   onProgress('Starting the typesetter…', 0.45);
   const compiler = await compilerFor([...(await Promise.all(lookFonts.map(loadFont))), ...extra], [...lookFonts, ...families].join('|'));
-  const { pdf, fallbacks } = await renderPdf(filtered, options, compiler, {
+  const { pdf, fallbacks } = await renderPdf(filtered, { ...options, locale: labelLocale(options.locale, scripts) }, compiler, {
     extraFontFamilies: families,
     convertImage: convertToPng,
     onProgress: (m) => onProgress(m, m.startsWith('Typesetting') ? 0.7 : 0.55),

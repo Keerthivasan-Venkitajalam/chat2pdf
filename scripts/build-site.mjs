@@ -62,8 +62,8 @@ await build({
             .replace('./main.ts', '../../web/main.ts')
             .replace('href="/licenses.txt"', 'href="licenses.txt"')
             .replace(
-              '<p class="fine">The file is read',
-              '<p class="fine"><a href="../">About Chat2PDF</a> · <a href="../privacy.html">Privacy</a></p>\n        <p class="fine">The file is read',
+              '<p class="fine"><span>The file is read',
+              '<p class="fine"><a href="../">About Chat2PDF</a> · <a href="../privacy.html">Privacy policy</a></p>\n        <p class="fine"><span>The file is read',
             ),
       },
     },

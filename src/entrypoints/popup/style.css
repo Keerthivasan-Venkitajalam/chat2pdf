@@ -248,6 +248,9 @@ h1 {
   font-size: 12px;
   border-radius: 8px;
 }
+.segmented.mini.three {
+  --n: 3;
+}
 .segmented.mini::before {
   border-radius: 6px;
 }
@@ -474,32 +477,19 @@ input.switch:checked:active::before {
   transform: translateX(11px);
 }
 
-/* ---------- preview ---------- */
-.preview {
-  margin: 2px 14px 12px;
-  padding: 11px 13px 12px;
-  border-radius: 9px;
-  color: #1d1d1f;
-  background: #fff;
-  box-shadow:
-    0 0 0 0.5px rgba(0, 0, 0, 0.1),
-    0 2px 6px rgba(0, 0, 0, 0.06);
-  transition: background-color 0.3s;
+/* ---------- looks and the sample (their drawing is in src/ui/looks.css) ---------- */
+.looks {
+  padding: 14px 14px 4px;
 }
-.preview p {
+.looks-help {
   margin: 0;
+  padding: 4px 14px 12px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--secondary);
 }
-.preview .who {
-  font-weight: 700;
-  font-size: 0.82em;
-  color: #0071e3;
-  margin-bottom: 2px;
-}
-.preview.minimal .who {
-  color: inherit;
-}
-.preview.minimal .who::after {
-  content: ":";
+.group > .preview {
+  margin: 2px 14px 12px;
 }
 
 /* ---------- export dock ---------- */
@@ -721,43 +711,6 @@ button.stop {
 
 /* ---------- fonts for the reading preview ---------- */
 @font-face {
-  font-family: "Lexend";
-  src: url("/fonts/Lexend-Regular.ttf");
-}
-@font-face {
-  font-family: "Lexend";
-  src: url("/fonts/Lexend-Bold.ttf");
-  font-weight: 700;
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible";
-  src: url("/fonts/AtkinsonHyperlegible-Regular.ttf");
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible";
-  src: url("/fonts/AtkinsonHyperlegible-Bold.ttf");
-  font-weight: 700;
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible";
-  src: url("/fonts/AtkinsonHyperlegible-Italic.ttf");
-  font-style: italic;
-}
-@font-face {
-  font-family: "OpenDyslexic";
-  src: url("/fonts/OpenDyslexic-Regular.otf");
-}
-@font-face {
-  font-family: "OpenDyslexic";
-  src: url("/fonts/OpenDyslexic-Bold.otf");
-  font-weight: 700;
-}
-@font-face {
-  font-family: "OpenDyslexic";
-  src: url("/fonts/OpenDyslexic-Italic.otf");
-  font-style: italic;
-}
-@font-face {
   font-family: "Inter";
   src: url("/fonts/Inter-Regular.ttf");
 }
@@ -769,20 +722,6 @@ button.stop {
 @font-face {
   font-family: "Inter";
   src: url("/fonts/Inter-Italic.ttf");
-  font-style: italic;
-}
-@font-face {
-  font-family: "Libertinus Serif";
-  src: url("/fonts/LibertinusSerif-Regular.otf");
-}
-@font-face {
-  font-family: "Libertinus Serif";
-  src: url("/fonts/LibertinusSerif-Bold.otf");
-  font-weight: 700;
-}
-@font-face {
-  font-family: "Libertinus Serif";
-  src: url("/fonts/LibertinusSerif-Italic.otf");
   font-style: italic;
 }
 

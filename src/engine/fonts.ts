@@ -1,3 +1,4 @@
+import { translator } from '../i18n';
 import type { Look } from '../model/looks';
 
 export interface WebFontFile {
@@ -240,6 +241,15 @@ export function scriptFontsFor(text: string, serif = false): ScriptFont[] {
   // The Japanese font covers kanji too; don't also fetch the Chinese one.
   const needed = found.some((f) => f.script === 'Japanese') ? found.filter((f) => f.script !== 'Chinese') : found;
   return serif ? needed.map((f) => ({ ...f, id: f.serif[0], family: f.serif[1] })) : needed;
+}
+
+/**
+ * The language for a PDF's own words. They only use a script the chat itself uses: a font is never
+ * downloaded for the labels alone, so an English chat keeps English labels in a Japanese browser.
+ */
+export function labelLocale(locale: string | undefined, scripts: string[]): string | undefined {
+  const tr = translator(locale);
+  return scriptFontsFor(tr.t('You') + tr.t('Exported {date}')).every((f) => scripts.includes(f.script)) ? locale : undefined;
 }
 
 export const fontUrl = (f: ScriptFont, weight: number) => `https://cdn.jsdelivr.net/fontsource/fonts/${f.id}@latest/${f.subset}-${weight}-normal.ttf`;

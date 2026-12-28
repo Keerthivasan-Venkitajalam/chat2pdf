@@ -2,11 +2,14 @@ import { adapterFor, originsFor } from '@/adapters';
 import { siteIcon, svgDataUrl } from '@/brand';
 import { giveConsent, hasConsent } from '@/consent';
 import type { RuntimeMessage } from '@/messaging';
-import { FONTS, normaliseReading, PROFILES, TINTS, wordAnchorRuns, type Profile, type ReadingOptions } from '@/model/reading';
+import { isLook, LOOKS } from '@/model/looks';
+import { PAPERS } from '@/model/page';
+import { normaliseReading, PROFILES, type Profile, type ReadingOptions } from '@/model/reading';
 import { locale, pickLocale, RTL, setLocale, t, tm, translatePage } from '@/i18n';
 import { CITE_STYLES, type CiteInput, citation } from '@/model/cite';
 import { FORMATS, storedOptions } from '@/model/stored-options';
 import { type ChatSummary, SOURCES, type ExportOptions, type Format } from '@/model/types';
+import { drawLooks, drawSample, paintLooks } from '@/ui/looks';
 import { installSpringEasings, revealPanel, Spring, SPRINGS, springDetails } from '@/ui/spring';
 
 installSpringEasings();
@@ -27,7 +30,8 @@ const statusMsg = status.querySelector<HTMLElement>('.msg')!;
 const bar = status.querySelector<HTMLElement>('.bar')!;
 const profileHelp = document.querySelector<HTMLElement>('#profile-help')!;
 const preview = document.querySelector<HTMLElement>('#preview')!;
-const previewBody = preview.querySelector<HTMLElement>('.body')!;
+const looks = document.querySelector<HTMLFieldSetElement>('.looks')!;
+const lookHelp = document.querySelector<HTMLElement>('#look-help')!;
 const picker = document.querySelector<HTMLElement>('#picker')!;
 const pickerList = document.querySelector<HTMLUListElement>('#picker-list')!;
 const pickerCount = document.querySelector<HTMLElement>('#picker-count')!;
@@ -45,6 +49,7 @@ let jobId: string | undefined;
 /** The progress bar follows each new value with a spring instead of jumping to it. */
 const progress = new Spring(0, (v) => (bar.style.transform = `scaleX(${v})`), SPRINGS.smooth);
 springDetails(document.querySelector<HTMLDetailsElement>('#adjust')!);
+drawLooks(looks);
 
 async function loadOptions(): Promise<ExportOptions> {
   const { options } = await browser.storage.local.get('options');
@@ -55,11 +60,15 @@ function readForm(): ExportOptions {
   const data = new FormData(form);
   const checked = (name: string) => data.get(name) === 'on';
   const format = data.get('format') as Format;
+  const look = data.get('look');
+  const paper = data.get('paper') as ExportOptions['paper'];
   return {
     format: FORMATS.includes(format) ? format : 'pdf',
     theme: data.get('theme') === 'dark' ? 'dark' : 'light',
-    look: data.get('look') === 'studio' ? 'studio' : 'classic',
-    paper: data.get('paper') === 'us-letter' ? 'us-letter' : 'a4',
+    look: isLook(look) ? look : 'classic',
+    paper: Object.hasOwn(PAPERS, paper) ? paper : 'a4',
+    // The document's own words (cover, names, headings) are in the popup's language.
+    locale: locale(),
     includeReasoning: checked('includeReasoning'),
     includeToolCalls: checked('includeToolCalls'),
     includeTimestamps: checked('includeTimestamps'),
@@ -120,9 +129,7 @@ function writeReading(r: ReadingOptions) {
   updateReadingUi(r);
 }
 
-const SAMPLE = 'Tokens refill at a steady rate, so a short burst is fine but a long one is not. This is *important*: keep the bucket small.';
-
-/** Shows each slider's value and a live preview with the real fonts. */
+/** Shows each slider's value, and the look and settings on a small sample with the real fonts. */
 function updateReadingUi(r: ReadingOptions) {
   const fmt: Record<string, string> = {
     'r.size': `${Math.round(r.size * 100)}%`,
@@ -139,30 +146,17 @@ function updateReadingUi(r: ReadingOptions) {
   });
   profileHelp.textContent = t(r.profile === 'custom' ? 'Your own settings.' : PROFILES[r.profile].description);
 
-  const s = preview.style;
-  s.fontFamily = `"${FONTS[r.font].family}", system-ui, sans-serif`;
-  s.fontSize = `${Math.round(13 * r.size)}px`;
-  s.lineHeight = String(r.lineHeight);
-  s.letterSpacing = `${r.letterSpacing}em`;
-  s.wordSpacing = `${((r.wordSpacing - 100) / 100) * 0.25}em`;
-  s.background = TINTS[r.tint].hex;
-  s.color = r.highContrast ? '#000' : '#1f2328';
-  s.maxWidth = r.shortLines ? '30em' : '';
-  preview.classList.toggle('minimal', r.minimal);
-  previewBody.replaceChildren();
-  for (const part of SAMPLE.split(/(\*[^*]+\*)/)) {
-    const emphasis = part.startsWith('*');
-    const text = emphasis ? part.slice(1, -1) : part;
-    const holder = emphasis ? document.createElement(r.boldEmphasis ? 'strong' : 'em') : document.createDocumentFragment();
-    for (const run of r.wordAnchors ? wordAnchorRuns(text) : [{ text, anchor: false }]) {
-      if (run.anchor) {
-        const b = document.createElement('b');
-        b.textContent = run.text;
-        holder.append(b);
-      } else holder.append(run.text);
-    }
-    previewBody.append(holder);
-  }
+  updateLooks();
+}
+
+/** The look, its description and the sample, which also follows the reading settings and Light or Dark. */
+function updateLooks() {
+  const o = readForm();
+  // Word files are always light.
+  const shown = { ...o, theme: o.format === 'docx' ? ('light' as const) : o.theme };
+  lookHelp.textContent = t(LOOKS[o.look ?? 'classic'].description);
+  paintLooks(looks, shown);
+  drawSample(preview, shown, t('You'));
 }
 
 function writeForm(o: ExportOptions) {
@@ -177,6 +171,7 @@ function writeForm(o: ExportOptions) {
     });
   }
   applyFormat(o.format);
+  updateLooks();
   button.textContent = exportLabel();
 }
 
@@ -188,8 +183,8 @@ function applyFormat(format: Format) {
   for (const el of document.querySelectorAll<HTMLElement>('[data-formats]')) el.hidden = !el.dataset.formats!.split(' ').includes(format);
 }
 
-/** Persisted options: everything but the per-chat message choice. */
-const storable = (o: ExportOptions): ExportOptions => ({ ...o, messageIds: undefined });
+/** Persisted options: everything but the per-chat message choice and the language, which follows the browser. */
+const storable = (o: ExportOptions): ExportOptions => ({ ...o, messageIds: undefined, locale: undefined });
 const exportLabel = () =>
   many()
     ? selected.size === 1
